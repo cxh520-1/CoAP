@@ -341,3 +341,20 @@ pub fn join_option_text(
   }
   bytes_text(buf.to_bytes())
 }
+
+///|
+/// The decoded options in the order they appeared on the wire.
+///
+/// Exposed so that a layer which carries a CoAP message inside another one
+/// (OSCORE keeps a whole message in a ciphertext) can rebuild it without
+/// re-parsing the header itself.
+pub fn OptionList::options(self : OptionList) -> Array[CoapOption] {
+  self.options
+}
+
+///|
+/// Offset of the first payload byte, or the end of the buffer when the message
+/// carried no payload marker.
+pub fn OptionList::payload_start(self : OptionList) -> Int32 {
+  self.payload_start
+}

@@ -235,6 +235,8 @@ pub struct OptionList {
   options : Array[CoapOption]
   payload_start : Int32
 }
+pub fn OptionList::options(Self) -> Array[CoapOption]
+pub fn OptionList::payload_start(Self) -> Int32
 
 // Type aliases
 
