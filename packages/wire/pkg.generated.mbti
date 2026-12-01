@@ -164,7 +164,7 @@ pub fn Code::unsupported_content_format() -> Self
 pub fn Code::valid() -> Self
 pub impl Show for Code
 
-pub enum DecodeError {
+pub(all) enum DecodeError {
   Truncated(Int32)
   BadVersion(Int32)
   BadTokenLength(Int32)
@@ -174,7 +174,7 @@ pub enum DecodeError {
 }
 pub impl Show for DecodeError
 
-pub enum EncodeError {
+pub(all) enum EncodeError {
   TokenTooLong(Int32)
   MessageIdOutOfRange(Int32)
   PayloadOnEmptyMessage
@@ -218,7 +218,7 @@ pub fn Message::with_payload_text(Self, String) -> Self
 pub fn Message::with_type(Self, MsgType) -> Self
 
 #derive(Eq, @debug.Debug)
-pub enum MsgType {
+pub(all) enum MsgType {
   Con
   Non
   Ack

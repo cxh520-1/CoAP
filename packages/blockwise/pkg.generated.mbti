@@ -1,0 +1,80 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cxh520-1/coap/packages/blockwise"
+
+import {
+  "cxh520-1/coap/packages/wire",
+}
+
+// Values
+pub const MAX_SZX : Int32 = 6
+
+pub const MIN_SZX : Int32 = 0
+
+pub fn block2_out_of_range(Bytes, Block) -> Bool
+
+pub fn block_count(Int32, Int32) -> Int32
+
+pub fn slice_for_block2(Bytes, Block) -> Block2Slice
+
+pub fn szx_for_size(Int32) -> Int32
+
+// Errors
+
+// Types and methods
+pub struct Block {
+  num : Int32
+  more : Bool
+  szx : Int32
+}
+pub fn Block::ack(Self) -> Self
+pub fn Block::from_message(@wire.Message, Int32) -> Result[Self?, BlockError]
+pub fn Block::more(Self) -> Bool
+pub fn Block::new(Int32, Bool, Int32) -> Self
+pub fn Block::num(Self) -> Int32
+pub fn Block::offset(Self) -> Int32
+pub fn Block::size(Self) -> Int32
+pub fn Block::szx(Self) -> Int32
+pub fn Block::to_option(Self, Int32) -> @wire.CoapOption
+pub fn Block::whole(Int32) -> Self
+pub fn Block::with_more(Self, Bool) -> Self
+pub fn Block::with_num(Self, Int32) -> Self
+pub fn Block::with_szx(Self, Int32) -> Self
+pub impl Show for Block
+
+pub struct Block1Assembler {
+  mut body : Array[Byte]
+  mut szx : Int32
+  max_body : Int32
+}
+pub fn Block1Assembler::expected_num(Self) -> Int32
+pub fn Block1Assembler::new(Int32, Int32) -> Self
+pub fn Block1Assembler::push(Self, Block, Bytes) -> Result[Block1Status, BlockError]
+pub fn Block1Assembler::received(Self) -> Int32
+pub fn Block1Assembler::reset(Self, Int32) -> Unit
+pub fn Block1Assembler::szx(Self) -> Int32
+
+pub(all) enum Block1Status {
+  AwaitingMore
+  Complete(Bytes)
+}
+
+pub struct Block2Slice {
+  payload : Bytes
+  block : Block
+}
+pub fn Block2Slice::block(Self) -> Block
+pub fn Block2Slice::payload(Self) -> Bytes
+
+pub(all) enum BlockError {
+  UnexpectedBlock(Int32, Int32)
+  SzxTooSmall(Int32, Int32)
+  PayloadTooLarge(Int32, Int32)
+  BertNotSupported
+  BlockValueTooLong(Int32)
+  BlockNumberTooLarge(Int32)
+}
+pub impl Show for BlockError
+
+// Type aliases
+
+// Traits

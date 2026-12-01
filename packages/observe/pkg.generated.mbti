@@ -1,0 +1,58 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cxh520-1/coap/packages/observe"
+
+import {
+  "cxh520-1/coap/packages/wire",
+}
+
+// Values
+pub const FRESHNESS_WINDOW : Int32 = 128
+
+pub const SEQ_MODULUS : Int32 = 16777216
+
+pub fn is_newer(Int32, Int32, Int32, Int32) -> Bool
+
+pub fn is_notification(@wire.Message) -> Bool
+
+pub fn notification(Subscription, @wire.MsgType, @wire.Code, Int32, Bytes) -> @wire.Message
+
+pub fn observe_value(@wire.Message) -> Int32?
+
+pub fn request_action(@wire.Message) -> ObserveAction
+
+// Errors
+
+// Types and methods
+pub(all) enum ObserveAction {
+  NotObserved
+  Register
+  Deregister
+}
+
+pub struct Registry {
+  mut items : Array[Subscription]
+}
+pub fn Registry::drop_path(Self, String) -> Int32
+pub fn Registry::len(Self) -> Int32
+pub fn Registry::new() -> Self
+pub fn Registry::of_path(Self, String) -> Array[Subscription]
+pub fn Registry::subscribe(Self, String, String, Bytes, Int32) -> Int32
+pub fn Registry::touch(Self, String, Int32) -> Array[Subscription]
+pub fn Registry::unsubscribe(Self, String, String, Bytes) -> Bool
+
+pub struct Subscription {
+  path : String
+  remote : String
+  token : Bytes
+  mut seq : Int32
+  mut last_sent : Int32
+}
+pub fn Subscription::bump(Self, Int32) -> Int32
+pub fn Subscription::path(Self) -> String
+pub fn Subscription::remote(Self) -> String
+pub fn Subscription::seq(Self) -> Int32
+pub fn Subscription::token(Self) -> Bytes
+
+// Type aliases
+
+// Traits
