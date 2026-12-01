@@ -5,6 +5,7 @@ import {
   "cxh520-1/coap/packages/client",
   "cxh520-1/coap/packages/server",
   "cxh520-1/coap/packages/stream",
+  "cxh520-1/coap/packages/oscore",
 }
 
 pkgtype(kind: "executable")

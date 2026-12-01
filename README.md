@@ -1,6 +1,6 @@
 # coap
 
-纯 MoonBit 实现的 CoAP 协议栈：消息编解码、分块传输、资源订阅、CoAP over TCP 与服务器/客户端状态机。核心逻辑全部 Sans-IO，不依赖任何系统调用，因此同一份协议代码可以跑在 UDP 之上、跑在 TCP 之上，也可以在没有网络的情况下被单元测试完整驱动。
+纯 MoonBit 实现的 CoAP 协议栈：消息编解码、分块传输、资源订阅、CoAP over TCP、服务器/客户端状态机，以及 OSCORE 端到端加密。核心逻辑全部 Sans-IO，不依赖任何系统调用，因此同一份协议代码可以跑在 UDP 之上、跑在 TCP 之上，也可以在没有网络的情况下被单元测试完整驱动。
 
 ```moonbit
 let server = @server.Server::new()
@@ -30,9 +30,11 @@ CoAP 的难点几乎都不在收发字节，而在状态机：重传定时器该
 | `packages/server` | 资源树、分发、发现 | 否 |
 | `packages/client` | 重传、令牌匹配、独立响应 | 否 |
 | `packages/stream` | RFC 8323 帧与信令 | 否 |
+| `packages/crypto` | SHA-256 / HMAC / HKDF / AES-128 / CCM | 否 |
+| `packages/oscore` | OSCORE 选项、密钥上下文、消息封装、重放窗口 | 否 |
 | 使用方 | 收字节、调 `handle` / `tick`、发字节 | 是 |
 
-收益是可验证性：本仓库 67 个测试全部不依赖网络，其中包含「丢包后重传」「分块乱序被拒」「订阅序号回绕」这类只有靠状态注入才能稳定复现的场景。
+收益是可验证性：本仓库 93 个测试全部不依赖网络，其中包含「丢包后重传」「分块乱序被拒」「订阅序号回绕」这类只有靠状态注入才能稳定复现的场景。
 
 生成式测试是其中一例：`packages/wire/generative_wbtest.mbt` 用固定种子随机构造 300 条报文，选项值长度只取 0/12/13/14/268/269 这些扩展字节的边界，校验「编码→解码→再编码」三步的字节完全一致。种子固定，失败可复现。
 
@@ -45,10 +47,12 @@ packages/observe      RFC 7641         Observe 选项、序号新鲜度、订阅
 packages/server       —               资源树、CoRE Link Format、分发规则
 packages/client       —               消息 ID / 令牌分配、重传、响应匹配
 packages/stream       RFC 8323         TCP 帧、CSM / Ping / Pong / Release / Abort
+packages/crypto       —                SHA-256、HMAC、HKDF、AES-128、AES-CCM
+packages/oscore       RFC 8613         OSCORE 选项、密钥派生、封装解封装、重放窗口
 cmd/demo              —               完整会话的报文轨迹演示
 ```
 
-依赖方向是单向的：`wire` 无内部依赖，`blockwise` / `observe` 只依赖 `wire`，`server` / `client` 组合前三者，`stream` 只依赖 `wire`。
+依赖方向是单向的：`wire` 与 `crypto` 都没有内部依赖，`blockwise` / `observe` 只依赖 `wire`，`server` / `client` 组合前三者，`stream` 只依赖 `wire`，`oscore` 依赖 `wire` 与 `crypto`。`crypto` 不依赖 `wire`，因此可以被其他需要哈希或 AEAD 的项目单独引用。
 
 ## 运行演示
 
@@ -56,7 +60,7 @@ cmd/demo              —               完整会话的报文轨迹演示
 moon run cmd/demo
 ```
 
-演示在一个进程内跑完六段真实会话，每段都打印线上字节：
+演示在一个进程内跑完七段真实会话，每段都打印线上字节：
 
 ```
 === 2. GET with a block-wise download of a 6 KiB representation ===
@@ -72,9 +76,13 @@ moon run cmd/demo
 C->S CON mid=7 GET tok=00000007 path=/sensors/temp          | 4401000700000007605773656e736f72730474656d70
 S->C ACK mid=7 2.05 Content tok=00000007                    | 64450007000000076060ff32312e352043
 S->C NON mid=28673 2.05 Content tok=00000007                | 54457001000000076101ff32322e352043
+
+=== 7. OSCORE: the same request, encrypted end to end (RFC 8613) ===
+  outer wire : 44025d1f00003974920900ffae8e2d107f9f42e4cd82a219af9133734b2cb30892ce
+  server read: CON mid=23839 GET tok=00003974 path=/sensors/temp payload=0B
 ```
 
-`cmd/demo` 覆盖发现、分块下载、分块上传、订阅、丢包重传、TCP 帧六个场景，可直接录制为演示视频。
+`cmd/demo` 覆盖发现、分块下载、分块上传、订阅、丢包重传、TCP 帧、OSCORE 七个场景，可直接录制为演示视频。
 
 ## 实现要点
 
@@ -92,6 +100,10 @@ S->C NON mid=28673 2.05 Content tok=00000007                | 544570010000000761
 | 未知关键选项 | 奇数编号且不认识 → `4.02 Bad Option`；偶数编号是可选的，忽略即可 | `server/server.mbt` |
 | TCP 帧长 | Length 只统计「选项起点到载荷末尾」，不含 Code 与 Token | `stream/stream.mbt` |
 | 独立响应 | 空 ACK 停止重传但保留交换，真正的响应靠 Token 匹配 | `client/client.mbt` |
+| OSCORE nonce | 标识符右对齐在中间 7 字节、PIV 右对齐在末 5 字节，首字节是标识符长度 | `oscore/context.mbt` |
+| OSCORE 派生标签 | 规范写的是 `"Key"`（大写 K）与 `"IV"`；写成小写会得到一整套看似正常但互不兼容的密钥 | `oscore/context.mbt` |
+| COSE 类型字节 | `info` 里的 `"Key"` 是 CBOR 文本串（首字节 `0x63`），写成字节串（`0x43`）派生结果完全不同 | `oscore/cbor.mbt` |
+| OSCORE kid 标志 | 请求置 `k` 位即使标识符为空，通知必须清位，两者选项长度差一个字节 | `oscore/option.mbt` |
 
 ## 测试
 
@@ -99,7 +111,7 @@ S->C NON mid=28673 2.05 Content tok=00000007                | 544570010000000761
 moon test
 ```
 
-当前 68 个测试，按包分布：
+当前 93 个测试，按包分布：
 
 | 包 | 测试数 | 覆盖内容 |
 |---|---|---|
@@ -109,6 +121,8 @@ moon test
 | `server` | 14 | 发现、未知资源、关键选项、分块收发、订阅与通知 |
 | `client` | 9 | 参数表、令牌匹配、空 ACK、RST、退避与放弃 |
 | `stream` | 10 | Figure 5 向量、8/16 位扩展长度、拆包、多帧、CSM、Ping/Pong |
+| `crypto` | 13 | FIPS 180-4 摘要、RFC 4231 HMAC、RFC 5869 HKDF、FIPS 197 AES、CCM 往返与篡改拒绝 |
+| `oscore` | 12 | RFC 8613 附录 C 的 8 组官方向量、选项拒绝路径、重放窗口 |
 
 ## 明确不做
 
@@ -118,7 +132,9 @@ moon test
 - **组播**（RFC 7390）：需要 IGMP/MLD 与地址族支持，属于传输层职责。
 - **LwM2M 对象模型**：建立在 CoAP 之上的设备管理协议，独立选题。
 - **CoAP over WebSockets**：面向浏览器场景，当前生态需求不足。
-- **OSCORE**（RFC 8613）：本版不含。端到端加密会引入 AES-CCM 与密钥派生，需要独立验证，不与协议编解码混在同一个版本里发布。
+- **Class I 选项的完整性保护**：RFC 8613 §4.1.2 明确「目前没有定义任何 Class I 选项」，因此 `aad_array` 的 `options` 字段恒为空。若将来注册了 Class I 选项，`oscore/message.mbt` 的 AAD 构造需要补上这一项，本库不会静默降级。
+- **多上下文路由**：一个 `SecurityContext` 对应一对端点。`kid context` 的字段在编解码里已支持，但本库不维护「多个 context 按 kid 选择」的注册表，调用方需要自己按 kid 分派。
+- **转发代理**：不做 CoAP-to-CoAP 代理（RFC 8613 §10）。本库只处理端点侧。
 
 ## 路线图
 
@@ -129,7 +145,8 @@ moon test
 | RFC 7641 订阅通知 | 完成 |
 | RFC 8323 TCP 与信令 | 完成 |
 | RFC 6690 资源发现 | 完成 |
-| RFC 8613 OSCORE | 未开始，本版不含（见「明确不做」） |
+| RFC 8613 OSCORE | 完成：附录 C 的 8 组官方向量全部通过；限制见「明确不做」 |
+| OSCORE + Observe 通知链 | 完成：通知自带 PIV，不重复 kid（附录 C.8） |
 | 真实 UDP socket 适配器 | 待定，取决于 MoonBit 异步运行时成熟度 |
 
 ## 许可

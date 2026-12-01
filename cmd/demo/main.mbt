@@ -262,7 +262,32 @@ fn main {
       println("  peer CSM: max-message-size=\{size} block-wise=\{block_wise}")
     _ => println("  unexpected signalling message")
   }
+  banner("7. OSCORE: the same request, encrypted end to end (RFC 8613)")
+  let secret = @wire.hex_decode("0102030405060708090a0b0c0d0e0f10").unwrap()
+  let salt = @wire.hex_decode("9e7ca92223786340").unwrap()
+  let client_ctx = @oscore.SecurityContext::new(secret, salt, b"", b"\x01", b"")
+  let server_ctx = @oscore.SecurityContext::new(secret, salt, b"\x01", b"", b"")
+  let secured = @oscore.protect_request(
+    client_ctx,
+    @wire.Message::new(
+      @wire.Con,
+      @wire.Code::get(),
+      0x5D1F,
+      b"\x00\x00\x39\x74",
+    ).set_uri_path("/sensors/temp"),
+  )
+  let outer = secured.message()
+  println("  outer line : \{outer.to_line()}")
+  println("  outer wire : \{@wire.hex_encode(outer.encode().unwrap())}")
+  println(
+    "  the GET method and the path are inside the ciphertext; the token and the class U options stay visible",
+  )
+  match @oscore.unprotect_request(server_ctx, outer) {
+    Ok(opened) => println("  server read: \{opened.message().to_line()}")
+    Err(_) => println("  server rejected the message")
+  }
   println("")
+
   println(
     "done: \{client.pending()} exchange(s) still open - the observe subscription by design, everything else was retired by its response",
   )
