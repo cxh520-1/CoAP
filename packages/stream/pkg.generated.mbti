@@ -1,0 +1,67 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cxh520-1/coap/packages/stream"
+
+import {
+  "cxh520-1/coap/packages/wire",
+}
+
+// Values
+pub const CSM_BLOCK_WISE_TRANSFER : Int32 = 4
+
+pub const CSM_MAX_MESSAGE_SIZE : Int32 = 2
+
+pub const DEFAULT_MAX_MESSAGE_SIZE : Int32 = 1152
+
+pub const LENGTH_EXT_16 : Int32 = 269
+
+pub const LENGTH_EXT_32 : Int32 = 65805
+
+pub const LENGTH_EXT_8 : Int32 = 13
+
+pub fn abort(String) -> @wire.Message
+
+pub fn csm(Int32, Bool) -> @wire.Message
+
+pub fn frame(@wire.Message) -> Bytes
+
+pub fn ping(Bytes) -> @wire.Message
+
+pub fn pong(Bytes, Bool) -> @wire.Message
+
+pub fn release() -> @wire.Message
+
+// Errors
+
+// Types and methods
+pub struct Connection {
+  mut csm_received : Bool
+  mut remote_max_size : Int32
+  mut remote_block_wise : Bool
+}
+pub fn Connection::csm_received(Self) -> Bool
+pub fn Connection::initial_csm(Self, Int32, Bool) -> @wire.Message
+pub fn Connection::new() -> Self
+pub fn Connection::on_message(Self, @wire.Message) -> StreamEvent
+pub fn Connection::remote_block_wise(Self) -> Bool
+pub fn Connection::remote_max_size(Self) -> Int32
+
+pub struct Decoder {
+  mut buffer : Array[Byte]
+}
+pub fn Decoder::buffered(Self) -> Int32
+pub fn Decoder::new() -> Self
+pub fn Decoder::push(Self, Bytes) -> Result[Array[@wire.Message], @wire.DecodeError]
+
+pub(all) enum StreamEvent {
+  Request(@wire.Message)
+  Response(@wire.Message)
+  PeerCsm(Int32, Bool)
+  Ping(Bytes)
+  Pong(Bytes)
+  Release
+  Abort(String)
+}
+
+// Type aliases
+
+// Traits

@@ -3,6 +3,7 @@ package "cxh520-1/coap/packages/client"
 
 import {
   "cxh520-1/coap/packages/wire",
+  "moonbitlang/core/debug",
 }
 
 // Values
@@ -31,6 +32,7 @@ pub(all) enum ClientAction {
   TimedOut(Bytes)
 }
 
+#derive(Eq, @debug.Debug)
 pub(all) enum ClientEvent {
   Reply(@wire.Message)
   Acknowledged

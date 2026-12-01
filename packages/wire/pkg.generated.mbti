@@ -93,6 +93,7 @@ pub fn sort_options(Array[CoapOption]) -> Array[CoapOption]
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub struct CoapOption {
   number : Int32
   value : Bytes
@@ -171,6 +172,7 @@ pub(all) enum DecodeError {
   ReservedNibble(Int32)
   EmptyMessageWithBody
   EmptyPayload(Int32)
+  LengthTooLarge(Int32)
 }
 pub impl Show for DecodeError
 
@@ -181,6 +183,7 @@ pub(all) enum EncodeError {
 }
 pub impl Show for EncodeError
 
+#derive(Eq, @debug.Debug)
 pub struct Message {
   version : Int32
   typ : MsgType

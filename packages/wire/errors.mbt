@@ -15,6 +15,8 @@ pub(all) enum DecodeError {
   EmptyMessageWithBody
   /// A payload marker was followed by zero payload bytes.
   EmptyPayload(Int)
+  /// A length field announced a frame larger than this implementation accepts.
+  LengthTooLarge(Int)
 }
 
 ///|
@@ -26,5 +28,6 @@ pub impl Show for DecodeError with fn to_string(self) {
     ReservedNibble(off) => "reserved option nibble at offset \{off}"
     EmptyMessageWithBody => "empty message must not carry token, options or payload"
     EmptyPayload(off) => "payload marker at offset \{off} is not followed by payload"
+    LengthTooLarge(len) => "announced length \{len} is larger than the 16 MiB limit"
   }
 }
