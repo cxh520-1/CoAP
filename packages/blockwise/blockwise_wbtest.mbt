@@ -4,7 +4,7 @@ fn body_of(text : String) -> Bytes {
 }
 
 ///|
-fn repeat_byte(b : Byte, n : Int) -> Bytes {
+fn repeat_byte(b : Byte, n : Int32) -> Bytes {
   let arr : Array[Byte] = []
   for _ in 0..<n {
     arr.push(b)
@@ -36,7 +36,9 @@ test "block option roundtrips through the wire option" {
   ]
   for block in cases {
     let opt = block.to_option(@wire.OPT_BLOCK1)
-    let msg = @wire.Message::new(@wire.Con, @wire.Code::put(), 1, b"").add_option(opt)
+    let msg = @wire.Message::new(@wire.Con, @wire.Code::put(), 1, b"").add_option(
+      opt,
+    )
     let decoded = Block::from_message(msg, @wire.OPT_BLOCK1).unwrap()
     match decoded {
       Some(back) => {
@@ -56,11 +58,17 @@ test "block option uses the minimal number of bytes" {
   // num=1, more=true, szx=6 -> 0x1E -> one byte
   assert_eq(hex_of(Block::new(1, true, 6).to_option(@wire.OPT_BLOCK2)), "1e")
   // num=16, more=false, szx=0 -> 0x100 -> two bytes
-  assert_eq(hex_of(Block::new(16, false, 0).to_option(@wire.OPT_BLOCK2)), "0100")
+  assert_eq(
+    hex_of(Block::new(16, false, 0).to_option(@wire.OPT_BLOCK2)),
+    "0100",
+  )
   // num=1, more=false, szx=0 -> 0x010 -> two bytes, leading zero kept
   assert_eq(hex_of(Block::new(1, false, 0).to_option(@wire.OPT_BLOCK2)), "10")
   // num=0xFFFFF, more=true, szx=0 -> 0xFFFFF8 -> three bytes
-  assert_eq(hex_of(Block::new(0xFFFFF, true, 0).to_option(@wire.OPT_BLOCK1)), "fffff8")
+  assert_eq(
+    hex_of(Block::new(0xFFFFF, true, 0).to_option(@wire.OPT_BLOCK1)),
+    "fffff8",
+  )
 }
 
 ///|
@@ -92,12 +100,16 @@ test "block1 upload of 600 bytes in 256 byte blocks completes" {
   }
   assert_eq(assembler.received(), 256)
   assert_eq(assembler.expected_num(), 1)
-  let second = assembler.push(Block::new(1, true, 4), @wire.slice_bytes(body, 256, 512)).unwrap()
+  let second = assembler
+    .push(Block::new(1, true, 4), @wire.slice_bytes(body, 256, 512))
+    .unwrap()
   match second {
     Complete(_) => abort("upload finished too early")
     AwaitingMore => ()
   }
-  let third = assembler.push(Block::new(2, false, 4), @wire.slice_bytes(body, 512, 600)).unwrap()
+  let third = assembler
+    .push(Block::new(2, false, 4), @wire.slice_bytes(body, 512, 600))
+    .unwrap()
   match third {
     Complete(reassembled) => {
       assert_eq(reassembled.length().to_int(), 600)
@@ -110,7 +122,9 @@ test "block1 upload of 600 bytes in 256 byte blocks completes" {
 ///|
 test "out of order block is reported with the expected number" {
   let assembler = Block1Assembler::new(4, 4096)
-  let _ = assembler.push(Block::new(0, true, 4), repeat_byte(b'x', 256)).unwrap()
+  let _ = assembler
+    .push(Block::new(0, true, 4), repeat_byte(b'x', 256))
+    .unwrap()
   match assembler.push(Block::new(2, false, 4), repeat_byte(b'x', 10)) {
     Ok(_) => abort("skipped block must be rejected")
     Err(UnexpectedBlock(expected, got)) => {
@@ -125,10 +139,14 @@ test "out of order block is reported with the expected number" {
 test "client may shrink the block size mid transfer" {
   let body = repeat_byte(b'z', 640)
   let assembler = Block1Assembler::new(5, 4096)
-  let _ = assembler.push(Block::new(0, true, 5), @wire.slice_bytes(body, 0, 512)).unwrap()
+  let _ = assembler
+    .push(Block::new(0, true, 5), @wire.slice_bytes(body, 0, 512))
+    .unwrap()
   // Peer renegotiates down to 128 byte blocks and continues at byte 512.
   assert_eq(assembler.received(), 512)
-  let status = assembler.push(Block::new(4, false, 3), @wire.slice_bytes(body, 512, 640)).unwrap()
+  let status = assembler
+    .push(Block::new(4, false, 3), @wire.slice_bytes(body, 512, 640))
+    .unwrap()
   match status {
     Complete(done) => assert_eq(done.length().to_int(), 640)
     AwaitingMore => abort("expected completion after renegotiated final block")
@@ -151,7 +169,9 @@ test "payload larger than the declared block size is rejected" {
 ///|
 test "assembler enforces the total body limit" {
   let assembler = Block1Assembler::new(4, 300)
-  let _ = assembler.push(Block::new(0, true, 4), repeat_byte(b'k', 256)).unwrap()
+  let _ = assembler
+    .push(Block::new(0, true, 4), repeat_byte(b'k', 256))
+    .unwrap()
   match assembler.push(Block::new(1, false, 4), repeat_byte(b'k', 100)) {
     Ok(_) => abort("body limit must be enforced")
     Err(PayloadTooLarge(got, allowed)) => {
@@ -168,7 +188,10 @@ test "block2 slicing sets the more flag correctly" {
   let total = body.length().to_int()
   let first = slice_for_block2(body, Block::new(0, false, 0))
   assert_eq(first.block().more(), total > 16)
-  assert_eq(@wire.hex_encode(first.payload()), @wire.hex_encode(@wire.slice_bytes(body, 0, 16)))
+  assert_eq(
+    @wire.hex_encode(first.payload()),
+    @wire.hex_encode(@wire.slice_bytes(body, 0, 16)),
+  )
   let last_num = total / 16
   let last = slice_for_block2(body, Block::new(last_num, false, 0))
   assert_eq(last.block().more(), false)

@@ -7,31 +7,31 @@
 /// (`7.01` CSM, `7.02` Ping, `7.03` Pong, `7.04` Release, `7.05` Abort).
 #derive(Eq, Debug)
 pub struct Code {
-  bits : Int
+  bits : Int32
 }
 
 ///|
-pub fn Code::new(bits : Int) -> Code {
-  { bits: bits & 0xFF }
+pub fn Code::new(bits : Int32) -> Code {
+  { bits: bits & 0xFF, }
 }
 
 ///|
-pub fn Code::from_parts(class_ : Int, detail : Int) -> Code {
-  { bits: ((class_ & 0x7) << 5) | (detail & 0x1F) }
+pub fn Code::from_parts(class_ : Int32, detail : Int32) -> Code {
+  { bits: ((class_ & 0x7) << 5) | (detail & 0x1F), }
 }
 
 ///|
-pub fn Code::bits(self : Code) -> Int {
+pub fn Code::bits(self : Code) -> Int32 {
   self.bits
 }
 
 ///|
-pub fn Code::class_(self : Code) -> Int {
+pub fn Code::class_(self : Code) -> Int32 {
   self.bits >> 5
 }
 
 ///|
-pub fn Code::detail(self : Code) -> Int {
+pub fn Code::detail(self : Code) -> Int32 {
   self.bits & 0x1F
 }
 
@@ -39,189 +39,189 @@ pub fn Code::detail(self : Code) -> Int {
 /// The empty message, `0.00`, used for bare ACKs (separate responses,
 /// RFC 7252 section 5.2.2) and for RST.
 pub fn Code::empty_message() -> Code {
-  { bits: 0 }
+  { bits: 0, }
 }
 
 ///|
 pub fn Code::get() -> Code {
-  { bits: 0x01 }
+  { bits: 0x01, }
 }
 
 ///|
 pub fn Code::post() -> Code {
-  { bits: 0x02 }
+  { bits: 0x02, }
 }
 
 ///|
 pub fn Code::put() -> Code {
-  { bits: 0x03 }
+  { bits: 0x03, }
 }
 
 ///|
 pub fn Code::delete() -> Code {
-  { bits: 0x04 }
+  { bits: 0x04, }
 }
 
 ///|
 pub fn Code::fetch() -> Code {
-  { bits: 0x05 }
+  { bits: 0x05, }
 }
 
 ///|
 pub fn Code::patch() -> Code {
-  { bits: 0x06 }
+  { bits: 0x06, }
 }
 
 ///|
 pub fn Code::ipatch() -> Code {
-  { bits: 0x07 }
+  { bits: 0x07, }
 }
 
 ///|
 pub fn Code::created() -> Code {
-  { bits: 0x41 }
+  { bits: 0x41, }
 }
 
 ///|
 pub fn Code::deleted() -> Code {
-  { bits: 0x42 }
+  { bits: 0x42, }
 }
 
 ///|
 pub fn Code::valid() -> Code {
-  { bits: 0x43 }
+  { bits: 0x43, }
 }
 
 ///|
 pub fn Code::changed() -> Code {
-  { bits: 0x44 }
+  { bits: 0x44, }
 }
 
 ///|
 pub fn Code::content() -> Code {
-  { bits: 0x45 }
+  { bits: 0x45, }
 }
 
 ///|
 pub fn Code::continue_() -> Code {
-  { bits: 0x5F }
+  { bits: 0x5F, }
 }
 
 ///|
 pub fn Code::bad_request() -> Code {
-  { bits: 0x80 }
+  { bits: 0x80, }
 }
 
 ///|
 pub fn Code::unauthorized() -> Code {
-  { bits: 0x81 }
+  { bits: 0x81, }
 }
 
 ///|
 pub fn Code::bad_option() -> Code {
-  { bits: 0x82 }
+  { bits: 0x82, }
 }
 
 ///|
 pub fn Code::forbidden() -> Code {
-  { bits: 0x83 }
+  { bits: 0x83, }
 }
 
 ///|
 pub fn Code::not_found() -> Code {
-  { bits: 0x84 }
+  { bits: 0x84, }
 }
 
 ///|
 pub fn Code::method_not_allowed() -> Code {
-  { bits: 0x85 }
+  { bits: 0x85, }
 }
 
 ///|
 pub fn Code::not_acceptable() -> Code {
-  { bits: 0x86 }
+  { bits: 0x86, }
 }
 
 ///|
 pub fn Code::request_entity_incomplete() -> Code {
-  { bits: 0x88 }
+  { bits: 0x88, }
 }
 
 ///|
 pub fn Code::conflict() -> Code {
-  { bits: 0x89 }
+  { bits: 0x89, }
 }
 
 ///|
 pub fn Code::precondition_failed() -> Code {
-  { bits: 0x8C }
+  { bits: 0x8C, }
 }
 
 ///|
 pub fn Code::request_entity_too_large() -> Code {
-  { bits: 0x8D }
+  { bits: 0x8D, }
 }
 
 ///|
 pub fn Code::unsupported_content_format() -> Code {
-  { bits: 0x8F }
+  { bits: 0x8F, }
 }
 
 ///|
 pub fn Code::internal_server_error() -> Code {
-  { bits: 0xA0 }
+  { bits: 0xA0, }
 }
 
 ///|
 pub fn Code::not_implemented() -> Code {
-  { bits: 0xA1 }
+  { bits: 0xA1, }
 }
 
 ///|
 pub fn Code::bad_gateway() -> Code {
-  { bits: 0xA2 }
+  { bits: 0xA2, }
 }
 
 ///|
 pub fn Code::service_unavailable() -> Code {
-  { bits: 0xA3 }
+  { bits: 0xA3, }
 }
 
 ///|
 pub fn Code::gateway_timeout() -> Code {
-  { bits: 0xA4 }
+  { bits: 0xA4, }
 }
 
 ///|
 pub fn Code::proxying_not_supported() -> Code {
-  { bits: 0xA5 }
+  { bits: 0xA5, }
 }
 
 ///|
 /// RFC 8323 signalling codes live in class 7 and are only valid on reliable
 /// transports.
 pub fn Code::csm() -> Code {
-  { bits: 0xE1 }
+  { bits: 0xE1, }
 }
 
 ///|
 pub fn Code::ping() -> Code {
-  { bits: 0xE2 }
+  { bits: 0xE2, }
 }
 
 ///|
 pub fn Code::pong() -> Code {
-  { bits: 0xE3 }
+  { bits: 0xE3, }
 }
 
 ///|
 pub fn Code::release() -> Code {
-  { bits: 0xE4 }
+  { bits: 0xE4, }
 }
 
 ///|
 pub fn Code::abort() -> Code {
-  { bits: 0xE5 }
+  { bits: 0xE5, }
 }
 
 ///|

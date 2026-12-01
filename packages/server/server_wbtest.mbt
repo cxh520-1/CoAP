@@ -1,5 +1,5 @@
 ///|
-fn blob(n : Int) -> Bytes {
+fn blob(n : Int32) -> Bytes {
   let out : Array[Byte] = []
   for i in 0..<n {
     out.push(@wire.int_byte(i % 251))
@@ -11,33 +11,31 @@ fn blob(n : Int) -> Bytes {
 fn demo_server() -> Server {
   let server = Server::new()
   server.add(
-    Resource::new("/sensors/temp", fn(_req) {
-      Response::text("21.5 C")
-    })
-      .with_title("Temperature")
-      .with_type("temperature-c")
-      .with_observable(true),
+    Resource::new("/sensors/temp", fn(_req) { Response::text("21.5 C") })
+    .with_title("Temperature")
+    .with_type("temperature-c")
+    .with_observable(true),
   )
   server.add(
     Resource::new("/upload", fn(req) {
       Response::text("received \{req.payload().length().to_int()} bytes")
     })
-      .with_title("Upload target")
-      .with_type("text"),
+    .with_title("Upload target")
+    .with_type("text"),
   )
   server.add(
     Resource::new("/blob", fn(_req) {
       Response::content(@wire.CT_OCTET_STREAM, blob(2500))
-    })
-      .with_title("Large representation"),
+    }).with_title("Large representation"),
   )
   server
 }
 
 ///|
 fn get_request(path : String) -> @wire.Message {
-  @wire.Message::new(@wire.Con, @wire.Code::get(), 0x1001, b"\x11\x22")
-    .set_uri_path(path)
+  @wire.Message::new(@wire.Con, @wire.Code::get(), 0x1001, b"\x11\x22").set_uri_path(
+    path,
+  )
 }
 
 ///|
@@ -63,7 +61,9 @@ test "unknown path yields 4.04 with a diagnostic body" {
 ///|
 test "unknown critical option is rejected with 4.02" {
   let server = demo_server()
-  let request = get_request("/sensors/temp").add_option(@wire.CoapOption::uint(1001, 1))
+  let request = get_request("/sensors/temp").add_option(
+    @wire.CoapOption::uint(1001, 1),
+  )
   let reply = server.handle("peer:1", request).unwrap()
   assert_eq(reply.code().to_dotted(), "4.02")
 }
@@ -71,7 +71,9 @@ test "unknown critical option is rejected with 4.02" {
 ///|
 test "elective unknown options are ignored" {
   let server = demo_server()
-  let request = get_request("/sensors/temp").add_option(@wire.CoapOption::uint(1000, 1))
+  let request = get_request("/sensors/temp").add_option(
+    @wire.CoapOption::uint(1000, 1),
+  )
   let reply = server.handle("peer:1", request).unwrap()
   assert_eq(reply.code().to_dotted(), "2.05")
 }
@@ -93,8 +95,12 @@ test "discovery lists resources with their attributes" {
 ///|
 test "NON requests are answered with NON and the same message id" {
   let server = demo_server()
-  let request = @wire.Message::new(@wire.Non, @wire.Code::get(), 0x2002, b"\x01")
-    .set_uri_path("/sensors/temp")
+  let request = @wire.Message::new(
+    @wire.Non,
+    @wire.Code::get(),
+    0x2002,
+    b"\x01",
+  ).set_uri_path("/sensors/temp")
   let reply = server.handle("peer:1", request).unwrap()
   assert_eq(reply.typ(), @wire.Non)
   assert_eq(reply.message_id(), 0x2002)
@@ -103,7 +109,12 @@ test "NON requests are answered with NON and the same message id" {
 ///|
 test "acknowledgements of responses are not answered" {
   let server = demo_server()
-  let ack = @wire.Message::new(@wire.Ack, @wire.Code::empty_message(), 0x3003, b"")
+  let ack = @wire.Message::new(
+    @wire.Ack,
+    @wire.Code::empty_message(),
+    0x3003,
+    b"",
+  )
   assert_true(server.handle("peer:1", ack) is None)
 }
 
@@ -118,7 +129,9 @@ test "block1 upload is acknowledged and then reassembled" {
     .with_payload(@wire.slice_bytes(body, 0, 256))
   let reply1 = server.handle("peer:1", first).unwrap()
   assert_eq(reply1.code().to_dotted(), "2.31")
-  let echo = @blockwise.Block::from_message(reply1, @wire.OPT_BLOCK1).unwrap().unwrap()
+  let echo = @blockwise.Block::from_message(reply1, @wire.OPT_BLOCK1)
+    .unwrap()
+    .unwrap()
   assert_eq(echo.num(), 0)
   assert_eq(echo.more(), false)
   // Second chunk.
@@ -147,7 +160,9 @@ test "block1 out of order is answered with 4.08 and the expected block" {
     .with_payload(blob(256))
   let reply = server.handle("peer:1", second).unwrap()
   assert_eq(reply.code().to_dotted(), "4.08")
-  let echo = @blockwise.Block::from_message(reply, @wire.OPT_BLOCK1).unwrap().unwrap()
+  let echo = @blockwise.Block::from_message(reply, @wire.OPT_BLOCK1)
+    .unwrap()
+    .unwrap()
   assert_eq(echo.num(), 0)
 }
 
@@ -164,7 +179,9 @@ test "block2 slices a large representation and the pieces reassemble" {
     )
     let reply = server.handle("peer:1", request).unwrap()
     assert_eq(reply.code().to_dotted(), "2.05")
-    let block = @blockwise.Block::from_message(reply, @wire.OPT_BLOCK2).unwrap().unwrap()
+    let block = @blockwise.Block::from_message(reply, @wire.OPT_BLOCK2)
+      .unwrap()
+      .unwrap()
     assert_eq(block.num(), num)
     more = block.more()
     for i in 0..<reply.payload().length().to_int() {
@@ -182,7 +199,9 @@ test "block2 slices a large representation and the pieces reassemble" {
 test "a large representation is sliced even when the client sends no block2" {
   let server = demo_server()
   let reply = server.handle("peer:1", get_request("/blob")).unwrap()
-  let block = @blockwise.Block::from_message(reply, @wire.OPT_BLOCK2).unwrap().unwrap()
+  let block = @blockwise.Block::from_message(reply, @wire.OPT_BLOCK2)
+    .unwrap()
+    .unwrap()
   assert_eq(block.num(), 0)
   assert_eq(block.more(), true)
   assert_eq(reply.payload().length().to_int(), 1024)
@@ -248,9 +267,7 @@ test "observe registration, notification and deregistration" {
     @wire.Code::content(),
     @utf8.encode("23.0 C"),
     300,
-    fn() {
-      0x6000
-    },
+    fn() { 0x6000 },
   )
   assert_eq(after.length().to_int(), 0)
 }

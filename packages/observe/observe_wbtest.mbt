@@ -1,7 +1,8 @@
 ///|
-fn get_with_observe(value : Int?) -> @wire.Message {
-  let msg = @wire.Message::new(@wire.Con, @wire.Code::get(), 1, b"\xaa")
-    .set_uri_path("/sensors/temp")
+fn get_with_observe(value : Int32?) -> @wire.Message {
+  let msg = @wire.Message::new(@wire.Con, @wire.Code::get(), 1, b"\xaa").set_uri_path(
+    "/sensors/temp",
+  )
   match value {
     None => msg
     Some(v) => msg.add_option(@wire.CoapOption::uint(@wire.OPT_OBSERVE, v))
@@ -84,7 +85,13 @@ test "notification keeps the request token and carries the new sequence" {
   let registry = Registry::new()
   let _ = registry.subscribe("/a", "peer", b"\xde\xad", 41)
   let touched = registry.touch("/a", 5)
-  let note = notification(touched[0], @wire.Non, @wire.Code::content(), 0x4242, @wire.hex_decode("414243").unwrap())
+  let note = notification(
+    touched[0],
+    @wire.Non,
+    @wire.Code::content(),
+    0x4242,
+    @wire.hex_decode("414243").unwrap(),
+  )
   assert_eq(note.token().length().to_int(), 2)
   assert_eq(@wire.hex_encode(note.token()), "dead")
   assert_eq(note.uint_option(@wire.OPT_OBSERVE), Some(42))

@@ -1,0 +1,269 @@
+///|
+/// A recorded CoAP session between one client and one server, printed as a
+/// packet trace.  It runs entirely in process: the "network" is a function that
+/// moves bytes between the two Sans-IO endpoints, which is exactly why the
+/// protocol logic can be exercised without opening a socket.
+///
+/// Run with `moon run cmd/demo`.
+
+///|
+fn banner(title : String) -> Unit {
+  println("")
+  println("=== \{title} ===")
+}
+
+///|
+fn show(direction : String, bytes : Bytes, msg : @wire.Message) -> Unit {
+  println(
+    "\{direction} \{pad_right(msg.to_line(), 61)} | \{@wire.hex_encode(bytes)}",
+  )
+}
+
+///|
+fn pad_right(text : String, width : Int32) -> String {
+  let mut out = text
+  while out.length() < width {
+    out = out + " "
+  }
+  out
+}
+
+///|
+fn payload_of(n : Int32) -> Bytes {
+  let out : Array[Byte] = []
+  for i in 0..<n {
+    out.push(@wire.int_byte((i * 7 + 3) % 251))
+  }
+  Bytes::from_array(out)
+}
+
+///|
+fn checksum(data : Bytes) -> Int32 {
+  let mut acc = 0
+  for i in 0..<data.length().to_int() {
+    acc = (acc * 31 + @wire.byte_int(data[i])) % 1000003
+  }
+  acc
+}
+
+///|
+/// Build the demo server: an observable temperature sensor, a writable config
+/// resource and a 6 KiB blob that only fits the wire through block-wise
+/// transfer.
+fn build_server(
+  temperature : Array[Int32],
+  config_size : Array[Int32],
+) -> @server.Server {
+  let server = @server.Server::new()
+  server.add(
+    @server.Resource::new("/sensors/temp", fn(_request) {
+      @server.Response::text("\{temperature[0]}.5 C")
+    })
+    .with_title("Room temperature")
+    .with_type("temperature-c")
+    .with_observable(true),
+  )
+  server.add(
+    @server.Resource::new("/config", fn(request) {
+      config_size[0] = request.payload().length().to_int()
+      @server.Response::new(@wire.Code::changed()).with_payload(
+        @utf8.encode("stored \{config_size[0]} bytes"),
+      )
+    })
+    .with_title("Device configuration")
+    .with_type("application/octet-stream"),
+  )
+  server.add(
+    @server.Resource::new("/firmware", fn(_request) {
+      @server.Response::content(@wire.CT_OCTET_STREAM, payload_of(6144))
+    })
+    .with_title("Firmware image")
+    .with_type("application/octet-stream"),
+  )
+  server
+}
+
+///|
+fn main {
+  let temperature : Array[Int32] = [21]
+  let config_size : Array[Int32] = [0]
+  let server = build_server(temperature, config_size)
+  let client = @client.Client::new()
+  let remote = "192.0.2.10:5683"
+  let mut now = 0
+  let mut next_mid = 0x7000
+
+  banner("1. CoRE Link Format discovery")
+  let discovery = client.request(
+    @wire.Con,
+    @wire.Code::get(),
+    "/.well-known/core",
+    now,
+  )
+  let discovery_wire = discovery.encode().unwrap()
+  show("C->S", discovery_wire, discovery)
+  let discovery_reply = server
+    .handle_wire(remote, discovery_wire)
+    .unwrap()
+    .unwrap()
+  let discovery_msg = @wire.Message::decode(discovery_reply).unwrap()
+  show("S->C", discovery_reply, discovery_msg)
+  println("     resources: \{@utf8.decode_lossy(discovery_msg.payload()[:])}")
+  let _ = client.on_message(discovery_msg)
+
+  banner("2. GET with a block-wise download of a 6 KiB representation")
+  let mut block_num = 0
+  let reassembled : Array[Byte] = []
+  let mut more = true
+  while more {
+    let base = client.request(@wire.Con, @wire.Code::get(), "/firmware", now)
+    let request = @client.Client::with_block2(base, block_num, 6)
+    let wire = request.encode().unwrap()
+    let reply_wire = server.handle_wire(remote, wire).unwrap().unwrap()
+    let reply = @wire.Message::decode(reply_wire).unwrap()
+    let block = @blockwise.Block::from_message(reply, @wire.OPT_BLOCK2)
+      .unwrap()
+      .unwrap()
+    println(
+      "  block \{block_num}: \{pad_right("\{reply.payload().length().to_int()} bytes, more=\{block.more()}", 34)} | \{@wire.hex_encode(@wire.slice_bytes(reply_wire, 0, 16))}...",
+    )
+    for i in 0..<reply.payload().length().to_int() {
+      reassembled.push(reply.payload()[i])
+    }
+    more = block.more()
+    block_num = block_num + 1
+    now = now + 10
+    let _ = client.on_message(reply)
+  }
+  let body = Bytes::from_array(reassembled)
+  println(
+    "  reassembled \{body.length().to_int()} bytes, checksum \{checksum(body)}, expected \{checksum(payload_of(6144))}",
+  )
+
+  banner("3. Block1 upload of a 1500 byte configuration")
+  let config_body = payload_of(1500)
+  let mut offset = 0
+  let mut upload_num = 0
+  let mut done = false
+  while !done {
+    let end = if offset + 512 > 1500 { 1500 } else { offset + 512 }
+    let is_last = end == 1500
+    let request = @wire.Message::new(
+        @wire.Con,
+        @wire.Code::put(),
+        0x6100 + upload_num,
+        b"\x77\x01",
+      )
+      .set_uri_path("/config")
+      .add_option(
+        @blockwise.Block::new(upload_num, !is_last, 5).to_option(
+          @wire.OPT_BLOCK1,
+        ),
+      )
+      .with_payload(@wire.slice_bytes(config_body, offset, end))
+    let wire = request.encode().unwrap()
+    let reply_wire = server.handle_wire(remote, wire).unwrap().unwrap()
+    let reply = @wire.Message::decode(reply_wire).unwrap()
+    println(
+      "  block \{upload_num} (\{end - offset} bytes) -> \{pad_right(reply.code().reason(), 16)} | \{@wire.hex_encode(reply_wire)}",
+    )
+    done = is_last
+    offset = end
+    upload_num = upload_num + 1
+  }
+  println(
+    "  server stored \{config_size[0]} bytes, checksum \{checksum(config_body)}",
+  )
+
+  banner("4. Observe: register, then two notifications")
+  let observe_request = client.observe("/sensors/temp", now)
+  let observe_wire = observe_request.encode().unwrap()
+  let observe_reply = server.handle_wire(remote, observe_wire).unwrap().unwrap()
+  let observe_msg = @wire.Message::decode(observe_reply).unwrap()
+  show("C->S", observe_wire, observe_request)
+  show("S->C", observe_reply, observe_msg)
+  let _ = client.on_message(observe_msg)
+  println(
+    "  observers for /sensors/temp: \{server.observer_count("/sensors/temp")}",
+  )
+  for round in 1..<=2 {
+    temperature[0] = temperature[0] + 1
+    let notes = server.notifications(
+      "/sensors/temp",
+      @wire.Code::content(),
+      @utf8.encode("\{temperature[0]}.5 C"),
+      now + round * 30,
+      fn() {
+        next_mid = next_mid + 1
+        next_mid
+      },
+    )
+    for note in notes {
+      let wire = note.encode().unwrap()
+      show("S->C", wire, note)
+    }
+  }
+
+  banner("5. Loss and retransmission")
+  let lost = client.request(@wire.Con, @wire.Code::get(), "/sensors/temp", now)
+  let lost_wire = lost.encode().unwrap()
+  show("C->S", lost_wire, lost)
+  println("  ... first response is dropped by the network ...")
+  let early = client.tick(now + 100)
+  println(
+    "  tick at +100 ms  -> \{early.length().to_int()} retransmissions (still waiting)",
+  )
+  let timeout = client.tick(now + 5000)
+  for action in timeout {
+    match action {
+      @client.Retransmit(msg) =>
+        println(
+          "  tick at +5000 ms -> retransmit mid=\{msg.message_id()} token=\{@wire.hex_encode(msg.token())}",
+        )
+      @client.TimedOut(_) => println("  timed out")
+    }
+  }
+  // The retransmission is answered this time.
+  let late_reply = server.handle_wire(remote, lost_wire).unwrap().unwrap()
+  let late_msg = @wire.Message::decode(late_reply).unwrap()
+  show("S->C", late_reply, late_msg)
+  match client.on_message(late_msg) {
+    @client.Reply(reply) =>
+      println(
+        "  client matched the reply: \{reply.code().reason()} \{@utf8.decode_lossy(reply.payload()[:])}",
+      )
+    _ => println("  client did not match the reply")
+  }
+
+  banner("6. The same exchange over CoAP over TCP (RFC 8323)")
+  let tcp_msg = @wire.Message::new(@wire.Non, @wire.Code::get(), 0, b"\x0a\x0b").set_uri_path(
+    "/sensors/temp",
+  )
+  let frame = @stream.frame(tcp_msg)
+  println("  frame: \{@wire.hex_encode(frame)}")
+  println(
+    "  length field covers options and payload, no version, no message id",
+  )
+  let decoder = @stream.Decoder::new()
+  let half = frame.length().to_int() / 2
+  let _ = decoder.push(@wire.slice_bytes(frame, 0, half))
+  println(
+    "  after first \{half} bytes the decoder holds \{decoder.buffered()} bytes",
+  )
+  let decoded = decoder
+    .push(@wire.slice_bytes(frame, half, frame.length().to_int()))
+    .unwrap()
+  if decoded.length().to_int() == 1 {
+    println("  decoded: \{decoded[0].to_line()}")
+  }
+  let connection = @stream.Connection::new()
+  match connection.on_message(@stream.csm(1152, true)) {
+    @stream.PeerCsm(size, block_wise) =>
+      println("  peer CSM: max-message-size=\{size} block-wise=\{block_wise}")
+    _ => println("  unexpected signalling message")
+  }
+  println("")
+  println(
+    "done: \{client.pending()} exchange(s) still open - the observe subscription by design, everything else was retired by its response",
+  )
+}

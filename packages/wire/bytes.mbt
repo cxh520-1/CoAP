@@ -1,35 +1,23 @@
 ///|
 /// Unsigned value of one byte, widened to `Int` so that arithmetic does not
 /// have to carry the `Byte`/`Int32` types around.
-pub fn byte_int(b : Byte) -> Int {
+pub fn byte_int(b : Byte) -> Int32 {
   b.to_int().to_int()
 }
 
 ///|
 /// Mask a value into the `0..=255` range and convert it to a byte.
-pub fn int_byte(v : Int) -> Byte {
+pub fn int_byte(v : Int32) -> Byte {
   (v & 0xFF).to_byte()
 }
 
 ///|
 /// Copy of `data[start..end)`.  The result owns its storage, so it stays
 /// valid after the source buffer is dropped.
-pub fn slice_bytes(data : Bytes, start : Int, end : Int) -> Bytes {
+pub fn slice_bytes(data : Bytes, start : Int32, end : Int32) -> Bytes {
   let n = data.length().to_int()
-  let lo = if start < 0 {
-    0
-  } else if start > n {
-    n
-  } else {
-    start
-  }
-  let hi = if end < lo {
-    lo
-  } else if end > n {
-    n
-  } else {
-    end
-  }
+  let lo = if start < 0 { 0 } else if start > n { n } else { start }
+  let hi = if end < lo { lo } else if end > n { n } else { end }
   let out : Array[Byte] = []
   let mut i = lo
   while i < hi {

@@ -4,33 +4,39 @@
 /// experiments can shrink them without editing the library.
 pub struct Parameters {
   /// Initial retransmission timeout in milliseconds (ACK_TIMEOUT, 2 s).
-  ack_timeout : Int
+  ack_timeout : Int32
   /// Randomisation factor applied to the first timeout (ACK_RANDOM_FACTOR,
   /// 1.5).  It is expressed in percent to keep the arithmetic integral.
-  ack_random_factor_percent : Int
+  ack_random_factor_percent : Int32
   /// Number of retransmissions of a confirmable message (MAX_RETRANSMIT, 4).
-  max_retransmit : Int
+  max_retransmit : Int32
 }
 
 ///|
 pub fn Parameters::default() -> Parameters {
-  { ack_timeout: 2000, ack_random_factor_percent: 150, max_retransmit: 4 }
+  { ack_timeout: 2000, ack_random_factor_percent: 150, max_retransmit: 4, }
 }
 
 ///|
 /// Worst case time a confirmable message is retransmitted for:
 /// ACK_TIMEOUT * (2^MAX_RETRANSMIT - 1) * ACK_RANDOM_FACTOR = 45 s with the
 /// defaults, as tabulated in RFC 7252 section 4.8.2.
-pub fn Parameters::max_transmit_span(self : Parameters) -> Int {
-  self.ack_timeout * ((1 << self.max_retransmit) - 1) * self.ack_random_factor_percent / 100
+pub fn Parameters::max_transmit_span(self : Parameters) -> Int32 {
+  self.ack_timeout *
+  ((1 << self.max_retransmit) - 1) *
+  self.ack_random_factor_percent /
+  100
 }
 
 ///|
 /// How long a client waits before giving up on a confirmable exchange:
 /// ACK_TIMEOUT * (2^(MAX_RETRANSMIT+1) - 1) * ACK_RANDOM_FACTOR = 93 s with
 /// the defaults.
-pub fn Parameters::max_transmit_wait(self : Parameters) -> Int {
-  self.ack_timeout * ((1 << (self.max_retransmit + 1)) - 1) * self.ack_random_factor_percent / 100
+pub fn Parameters::max_transmit_wait(self : Parameters) -> Int32 {
+  self.ack_timeout *
+  ((1 << (self.max_retransmit + 1)) - 1) *
+  self.ack_random_factor_percent /
+  100
 }
 
 ///|
@@ -40,9 +46,9 @@ pub fn Parameters::max_transmit_wait(self : Parameters) -> Int {
 pub struct Exchange {
   message : @wire.Message
   token : Bytes
-  mut attempt : Int
-  mut timeout : Int
-  mut deadline : Int
+  mut attempt : Int32
+  mut timeout : Int32
+  mut deadline : Int32
   mut acked : Bool
   mut observing : Bool
 }
@@ -58,17 +64,17 @@ pub fn Exchange::token(self : Exchange) -> Bytes {
 }
 
 ///|
-pub fn Exchange::attempt(self : Exchange) -> Int {
+pub fn Exchange::attempt(self : Exchange) -> Int32 {
   self.attempt
 }
 
 ///|
-pub fn Exchange::timeout(self : Exchange) -> Int {
+pub fn Exchange::timeout(self : Exchange) -> Int32 {
   self.timeout
 }
 
 ///|
-pub fn Exchange::deadline(self : Exchange) -> Int {
+pub fn Exchange::deadline(self : Exchange) -> Int32 {
   self.deadline
 }
 
@@ -79,7 +85,7 @@ pub fn Exchange::is_acked(self : Exchange) -> Bool {
 
 ///|
 /// Arm the next retransmission: double the timeout and move the deadline.
-pub fn Exchange::reschedule(self : Exchange, now : Int) -> Unit {
+pub fn Exchange::reschedule(self : Exchange, now : Int32) -> Unit {
   self.attempt = self.attempt + 1
   self.timeout = self.timeout * 2
   self.deadline = now + self.timeout
@@ -131,20 +137,20 @@ pub(all) enum ClientEvent {
 /// transport only has to move bytes and call these three functions.
 pub struct Client {
   params : Parameters
-  mut next_mid : Int
-  mut next_token : Int
+  mut next_mid : Int32
+  mut next_token : Int32
   mut exchanges : Array[Exchange]
 }
 
 ///|
 pub fn Client::new() -> Client {
-  { params: Parameters::default(), next_mid: 0, next_token: 0, exchanges: [] }
+  { params: Parameters::default(), next_mid: 0, next_token: 0, exchanges: [], }
 }
 
 ///|
 pub fn Client::with_parameters(self : Client, params : Parameters) -> Client {
   {
-    params: params,
+    params,
     next_mid: self.next_mid,
     next_token: self.next_token,
     exchanges: self.exchanges,
@@ -158,7 +164,7 @@ pub fn Client::parameters(self : Client) -> Parameters {
 
 ///|
 /// Number of exchanges that are still waiting for a response.
-pub fn Client::pending(self : Client) -> Int {
+pub fn Client::pending(self : Client) -> Int32 {
   self.exchanges.length().to_int()
 }
 
@@ -166,9 +172,9 @@ pub fn Client::pending(self : Client) -> Int {
 /// First retransmission timeout: ACK_TIMEOUT scaled by a factor between 1.0
 /// and ACK_RANDOM_FACTOR.  The jitter is derived from the message id so that
 /// runs are reproducible; a real deployment would seed it from the clock.
-fn initial_timeout(params : Parameters, message_id : Int) -> Int {
+fn initial_timeout(params : Parameters, message_id : Int32) -> Int32 {
   let spread = params.ack_random_factor_percent - 100
-  let step = (message_id * 37) % (spread + 1)
+  let step = message_id * 37 % (spread + 1)
   params.ack_timeout * (100 + step) / 100
 }
 
@@ -180,15 +186,15 @@ pub fn Client::request(
   typ : @wire.MsgType,
   code : @wire.Code,
   path : String,
-  now : Int,
+  now : Int32,
 ) -> @wire.Message {
   let mid = self.next_mid
   self.next_mid = (self.next_mid + 1) % 0x10000
   let token = self.allocate_token()
   let message = @wire.Message::new(typ, code, mid, token).set_uri_path(path)
   self.exchanges.push({
-    message: message,
-    token: token,
+    message,
+    token,
     attempt: 0,
     timeout: initial_timeout(self.params, mid),
     deadline: now + initial_timeout(self.params, mid),
@@ -215,7 +221,11 @@ fn Client::allocate_token(self : Client) -> Bytes {
 ///|
 /// Register an observe request: the exchange is kept after the first response
 /// so notifications with the same token keep matching.
-pub fn Client::observe(self : Client, path : String, now : Int) -> @wire.Message {
+pub fn Client::observe(
+  self : Client,
+  path : String,
+  now : Int32,
+) -> @wire.Message {
   let base = self.request(@wire.Con, @wire.Code::get(), path, now)
   let message = base.add_option(@wire.CoapOption::uint(@wire.OPT_OBSERVE, 0))
   let token = base.token()
@@ -229,14 +239,20 @@ pub fn Client::observe(self : Client, path : String, now : Int) -> @wire.Message
 
 ///|
 /// Add a Block2 option to a request so it fetches one specific block.
-pub fn Client::with_block2(request : @wire.Message, num : Int, szx : Int) -> @wire.Message {
-  request.add_option(@blockwise.Block::new(num, false, szx).to_option(@wire.OPT_BLOCK2))
+pub fn Client::with_block2(
+  request : @wire.Message,
+  num : Int32,
+  szx : Int32,
+) -> @wire.Message {
+  request.add_option(
+    @blockwise.Block::new(num, false, szx).to_option(@wire.OPT_BLOCK2),
+  )
 }
 
 ///|
 /// Drive the retransmission timers: every exchange whose deadline passed is
 /// either resent or reported as timed out.
-pub fn Client::tick(self : Client, now : Int) -> Array[ClientAction] {
+pub fn Client::tick(self : Client, now : Int32) -> Array[ClientAction] {
   let actions : Array[ClientAction] = []
   let kept : Array[Exchange] = []
   for i in 0..<self.exchanges.length().to_int() {
@@ -295,7 +311,11 @@ fn Client::match_response(self : Client, msg : @wire.Message) -> ClientEvent {
   let token = msg.token()
   for i in 0..<self.exchanges.length().to_int() {
     if self.exchanges[i].token() == token {
-      if !self.exchanges[i].observing {
+      if self.exchanges[i].observing {
+        // Keep observing, but a response proves the peer answered, so stop
+        // retransmitting the request.
+        self.exchanges[i].mark_acked()
+      } else {
         self.remove(i)
       }
       return Reply(msg)
@@ -305,7 +325,7 @@ fn Client::match_response(self : Client, msg : @wire.Message) -> ClientEvent {
 }
 
 ///|
-fn Client::index_of_mid(self : Client, message_id : Int) -> Int? {
+fn Client::index_of_mid(self : Client, message_id : Int32) -> Int32? {
   for i in 0..<self.exchanges.length().to_int() {
     if self.exchanges[i].message().message_id() == message_id {
       return Some(i)
@@ -315,7 +335,7 @@ fn Client::index_of_mid(self : Client, message_id : Int) -> Int? {
 }
 
 ///|
-fn Client::remove(self : Client, index : Int) -> Unit {
+fn Client::remove(self : Client, index : Int32) -> Unit {
   let kept : Array[Exchange] = []
   for i in 0..<self.exchanges.length().to_int() {
     if i != index {

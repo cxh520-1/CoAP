@@ -9,8 +9,12 @@ pub struct Request {
 }
 
 ///|
-pub fn Request::new(message : @wire.Message, path : String, remote : String) -> Request {
-  { message: message, path: path, remote: remote }
+pub fn Request::new(
+  message : @wire.Message,
+  path : String,
+  remote : String,
+) -> Request {
+  { message, path, remote, }
 }
 
 ///|
@@ -60,10 +64,7 @@ pub fn Request::query_param(self : Request, name : String) -> String? {
         if key.to_owned() == name {
           return Some(value.to_owned())
         }
-      [key] =>
-        if key.to_owned() == name {
-          return Some("")
-        }
+      [key] => if key.to_owned() == name { return Some("") }
       _ => ()
     }
   }
@@ -82,23 +83,25 @@ pub struct Response {
 
 ///|
 pub fn Response::new(code : @wire.Code) -> Response {
-  { code: code, options: [], payload: Bytes::from_array([]) }
+  { code, options: [], payload: Bytes::from_array([]), }
 }
 
 ///|
 /// `2.05 Content` with a text/plain body.
 pub fn Response::text(text : String) -> Response {
   Response::new(@wire.Code::content())
-    .with_payload(@utf8.encode(text))
-    .with_option(@wire.CoapOption::uint(@wire.OPT_CONTENT_FORMAT, @wire.CT_TEXT_PLAIN))
+  .with_payload(@utf8.encode(text))
+  .with_option(
+    @wire.CoapOption::uint(@wire.OPT_CONTENT_FORMAT, @wire.CT_TEXT_PLAIN),
+  )
 }
 
 ///|
 /// `2.05 Content` with an explicit content format.
-pub fn Response::content(content_format : Int, payload : Bytes) -> Response {
+pub fn Response::content(content_format : Int32, payload : Bytes) -> Response {
   Response::new(@wire.Code::content())
-    .with_payload(payload)
-    .with_option(@wire.CoapOption::uint(@wire.OPT_CONTENT_FORMAT, content_format))
+  .with_payload(payload)
+  .with_option(@wire.CoapOption::uint(@wire.OPT_CONTENT_FORMAT, content_format))
 }
 
 ///|
@@ -106,8 +109,10 @@ pub fn Response::content(content_format : Int, payload : Bytes) -> Response {
 /// demo transcript readable without a Wireshark capture.
 pub fn Response::error(code : @wire.Code, detail : String) -> Response {
   Response::new(code)
-    .with_payload(@utf8.encode(detail))
-    .with_option(@wire.CoapOption::uint(@wire.OPT_CONTENT_FORMAT, @wire.CT_TEXT_PLAIN))
+  .with_payload(@utf8.encode(detail))
+  .with_option(
+    @wire.CoapOption::uint(@wire.OPT_CONTENT_FORMAT, @wire.CT_TEXT_PLAIN),
+  )
 }
 
 ///|
@@ -127,19 +132,22 @@ pub fn Response::options(self : Response) -> Array[@wire.CoapOption] {
 
 ///|
 pub fn Response::with_payload(self : Response, payload : Bytes) -> Response {
-  { code: self.code, options: self.options, payload: payload }
+  { code: self.code, options: self.options, payload, }
 }
 
 ///|
-pub fn Response::with_option(self : Response, opt : @wire.CoapOption) -> Response {
+pub fn Response::with_option(
+  self : Response,
+  opt : @wire.CoapOption,
+) -> Response {
   let options = self.options.copy()
   options.push(opt)
-  { code: self.code, options: options, payload: self.payload }
+  { code: self.code, options, payload: self.payload, }
 }
 
 ///|
 pub fn Response::with_code(self : Response, code : @wire.Code) -> Response {
-  { code: code, options: self.options, payload: self.payload }
+  { code, options: self.options, payload: self.payload, }
 }
 
 ///|
@@ -155,14 +163,17 @@ pub struct Resource {
 }
 
 ///|
-pub fn Resource::new(path : String, handler : (Request) -> Response) -> Resource {
+pub fn Resource::new(
+  path : String,
+  handler : (Request) -> Response,
+) -> Resource {
   {
-    path: path,
+    path,
     title: "",
     resource_type: "",
     interfaces: "",
     observable: false,
-    handler: handler,
+    handler,
   }
 }
 
@@ -170,7 +181,7 @@ pub fn Resource::new(path : String, handler : (Request) -> Response) -> Resource
 pub fn Resource::with_title(self : Resource, title : String) -> Resource {
   {
     path: self.path,
-    title: title,
+    title,
     resource_type: self.resource_type,
     interfaces: self.interfaces,
     observable: self.observable,
@@ -183,7 +194,7 @@ pub fn Resource::with_type(self : Resource, resource_type : String) -> Resource 
   {
     path: self.path,
     title: self.title,
-    resource_type: resource_type,
+    resource_type,
     interfaces: self.interfaces,
     observable: self.observable,
     handler: self.handler,
@@ -191,25 +202,31 @@ pub fn Resource::with_type(self : Resource, resource_type : String) -> Resource 
 }
 
 ///|
-pub fn Resource::with_interface(self : Resource, interfaces : String) -> Resource {
+pub fn Resource::with_interface(
+  self : Resource,
+  interfaces : String,
+) -> Resource {
   {
     path: self.path,
     title: self.title,
     resource_type: self.resource_type,
-    interfaces: interfaces,
+    interfaces,
     observable: self.observable,
     handler: self.handler,
   }
 }
 
 ///|
-pub fn Resource::with_observable(self : Resource, observable : Bool) -> Resource {
+pub fn Resource::with_observable(
+  self : Resource,
+  observable : Bool,
+) -> Resource {
   {
     path: self.path,
     title: self.title,
     resource_type: self.resource_type,
     interfaces: self.interfaces,
-    observable: observable,
+    observable,
     handler: self.handler,
   }
 }

@@ -1,5 +1,5 @@
 ///|
-fn payload_of(n : Int) -> Bytes {
+fn payload_of(n : Int32) -> Bytes {
   let out : Array[Byte] = []
   for i in 0..<n {
     out.push(@wire.int_byte(i % 251))
@@ -15,16 +15,18 @@ test "the RFC 8323 figure 5 example encodes to three bytes" {
 
 ///|
 test "options and payload are counted in the length field" {
-  let msg = @wire.Message::new(@wire.Non, @wire.Code::get(), 0, b"")
-    .set_uri_path("/a")
+  let msg = @wire.Message::new(@wire.Non, @wire.Code::get(), 0, b"").set_uri_path(
+    "/a",
+  )
   // Len = 2 (option header + 1 byte value), TKL = 0, code 0.01
   assert_eq(@wire.hex_encode(frame(msg)), "2001b161")
 }
 
 ///|
 test "payloads above 12 bytes use the 8 bit extended length" {
-  let msg = @wire.Message::new(@wire.Non, @wire.Code::content(), 0, b"")
-    .with_payload(payload_of(200))
+  let msg = @wire.Message::new(@wire.Non, @wire.Code::content(), 0, b"").with_payload(
+    payload_of(200),
+  )
   let wire = frame(msg)
   // options+payload = 1 marker + 200 bytes = 201, so Len = 13 and ext = 188.
   assert_eq(@wire.byte_int(wire[0]), 0xD0)
@@ -36,8 +38,9 @@ test "payloads above 12 bytes use the 8 bit extended length" {
 
 ///|
 test "payloads above 268 bytes use the 16 bit extended length" {
-  let msg = @wire.Message::new(@wire.Non, @wire.Code::content(), 0, b"")
-    .with_payload(payload_of(300))
+  let msg = @wire.Message::new(@wire.Non, @wire.Code::content(), 0, b"").with_payload(
+    payload_of(300),
+  )
   let wire = frame(msg)
   assert_eq(@wire.byte_int(wire[0]), 0xE0)
   assert_eq(@wire.byte_int(wire[1]), 0)
@@ -47,7 +50,12 @@ test "payloads above 268 bytes use the 16 bit extended length" {
 
 ///|
 test "a frame split across chunks decodes only when complete" {
-  let original = @wire.Message::new(@wire.Non, @wire.Code::post(), 0, b"\xde\xad")
+  let original = @wire.Message::new(
+      @wire.Non,
+      @wire.Code::post(),
+      0,
+      b"\xde\xad",
+    )
     .set_uri_path("/upload")
     .with_payload_text("hello")
   let wire = frame(original)
@@ -65,7 +73,8 @@ test "a frame split across chunks decodes only when complete" {
     Err(err) => abort("decode failed: \{err}")
   }
   assert_eq(part2.length().to_int(), 0)
-  let part3 = match decoder.push(@wire.slice_bytes(wire, cut2, wire.length().to_int())) {
+  let part3 = match
+    decoder.push(@wire.slice_bytes(wire, cut2, wire.length().to_int())) {
     Ok(list) => list
     Err(err) => abort("decode failed: \{err}")
   }
@@ -81,8 +90,16 @@ test "a frame split across chunks decodes only when complete" {
 ///|
 test "several frames in one chunk are all decoded in order" {
   let decoder = Decoder::new()
-  let a = frame(@wire.Message::new(@wire.Non, @wire.Code::get(), 0, b"\x01").set_uri_path("/a"))
-  let b = frame(@wire.Message::new(@wire.Non, @wire.Code::get(), 0, b"\x02").set_uri_path("/b"))
+  let a = frame(
+    @wire.Message::new(@wire.Non, @wire.Code::get(), 0, b"\x01").set_uri_path(
+      "/a",
+    ),
+  )
+  let b = frame(
+    @wire.Message::new(@wire.Non, @wire.Code::get(), 0, b"\x02").set_uri_path(
+      "/b",
+    ),
+  )
   let joined = @wire.concat_bytes(a, b)
   let list = match decoder.push(joined) {
     Ok(list) => list
@@ -150,11 +167,17 @@ test "abort carries its diagnostic payload" {
 ///|
 test "requests and responses are classified by code class" {
   let connection = Connection::new()
-  match connection.on_message(@wire.Message::new(@wire.Non, @wire.Code::get(), 0, b"")) {
+  match
+    connection.on_message(
+      @wire.Message::new(@wire.Non, @wire.Code::get(), 0, b""),
+    ) {
     Request(_) => ()
     _ => abort("0.01 is a request")
   }
-  match connection.on_message(@wire.Message::new(@wire.Non, @wire.Code::content(), 0, b"")) {
+  match
+    connection.on_message(
+      @wire.Message::new(@wire.Non, @wire.Code::content(), 0, b""),
+    ) {
     Response(_) => ()
     _ => abort("2.05 is a response")
   }

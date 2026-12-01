@@ -3,126 +3,126 @@
 /// of the IANA registry that RFC 7252, RFC 7641, RFC 7959 and RFC 8613 need;
 /// unknown numbers are still preserved by the codec so that proxies do not
 /// corrupt traffic.
-pub const OPT_IF_MATCH : Int = 1
+pub const OPT_IF_MATCH : Int32 = 1
 
 ///|
-pub const OPT_URI_HOST : Int = 3
+pub const OPT_URI_HOST : Int32 = 3
 
 ///|
-pub const OPT_ETAG : Int = 4
+pub const OPT_ETAG : Int32 = 4
 
 ///|
-pub const OPT_IF_NONE_MATCH : Int = 5
+pub const OPT_IF_NONE_MATCH : Int32 = 5
 
 ///|
-pub const OPT_OBSERVE : Int = 6
+pub const OPT_OBSERVE : Int32 = 6
 
 ///|
-pub const OPT_URI_PORT : Int = 7
+pub const OPT_URI_PORT : Int32 = 7
 
 ///|
-pub const OPT_LOCATION_PATH : Int = 8
+pub const OPT_LOCATION_PATH : Int32 = 8
 
 ///|
-pub const OPT_OSCORE : Int = 9
+pub const OPT_OSCORE : Int32 = 9
 
 ///|
-pub const OPT_URI_PATH : Int = 11
+pub const OPT_URI_PATH : Int32 = 11
 
 ///|
-pub const OPT_CONTENT_FORMAT : Int = 12
+pub const OPT_CONTENT_FORMAT : Int32 = 12
 
 ///|
-pub const OPT_MAX_AGE : Int = 14
+pub const OPT_MAX_AGE : Int32 = 14
 
 ///|
-pub const OPT_URI_QUERY : Int = 15
+pub const OPT_URI_QUERY : Int32 = 15
 
 ///|
-pub const OPT_HOP_LIMIT : Int = 16
+pub const OPT_HOP_LIMIT : Int32 = 16
 
 ///|
-pub const OPT_ACCEPT : Int = 17
+pub const OPT_ACCEPT : Int32 = 17
 
 ///|
-pub const OPT_LOCATION_QUERY : Int = 20
+pub const OPT_LOCATION_QUERY : Int32 = 20
 
 ///|
-pub const OPT_BLOCK2 : Int = 23
+pub const OPT_BLOCK2 : Int32 = 23
 
 ///|
-pub const OPT_BLOCK1 : Int = 27
+pub const OPT_BLOCK1 : Int32 = 27
 
 ///|
-pub const OPT_SIZE2 : Int = 28
+pub const OPT_SIZE2 : Int32 = 28
 
 ///|
-pub const OPT_PROXY_URI : Int = 35
+pub const OPT_PROXY_URI : Int32 = 35
 
 ///|
-pub const OPT_PROXY_SCHEME : Int = 39
+pub const OPT_PROXY_SCHEME : Int32 = 39
 
 ///|
-pub const OPT_SIZE1 : Int = 60
+pub const OPT_SIZE1 : Int32 = 60
 
 ///|
-pub const OPT_ECHO : Int = 252
+pub const OPT_ECHO : Int32 = 252
 
 ///|
-pub const OPT_NO_RESPONSE : Int = 258
+pub const OPT_NO_RESPONSE : Int32 = 258
 
 ///|
 /// Media types that this project uses.  Only the numbers matter on the wire.
-pub const CT_TEXT_PLAIN : Int = 0
+pub const CT_TEXT_PLAIN : Int32 = 0
 
 ///|
-pub const CT_LINK_FORMAT : Int = 40
+pub const CT_LINK_FORMAT : Int32 = 40
 
 ///|
-pub const CT_XML : Int = 41
+pub const CT_XML : Int32 = 41
 
 ///|
-pub const CT_OCTET_STREAM : Int = 42
+pub const CT_OCTET_STREAM : Int32 = 42
 
 ///|
-pub const CT_EXI : Int = 47
+pub const CT_EXI : Int32 = 47
 
 ///|
-pub const CT_JSON : Int = 50
+pub const CT_JSON : Int32 = 50
 
 ///|
-pub const CT_CBOR : Int = 60
+pub const CT_CBOR : Int32 = 60
 
 ///|
 /// One option instance: a number plus an opaque value whose meaning depends
 /// on the number.  The codec never interprets values; typed accessors do.
 #derive(Eq, Debug)
 pub struct CoapOption {
-  number : Int
+  number : Int32
   value : Bytes
 }
 
 ///|
-pub fn CoapOption::new(number : Int, value : Bytes) -> CoapOption {
-  { number: number, value: value }
+pub fn CoapOption::new(number : Int32, value : Bytes) -> CoapOption {
+  { number, value, }
 }
 
 ///|
 /// A text-valued option such as Uri-Path or Uri-Host.
-pub fn CoapOption::text(number : Int, text : String) -> CoapOption {
-  { number: number, value: @utf8.encode(text) }
+pub fn CoapOption::text(number : Int32, text : String) -> CoapOption {
+  { number, value: @utf8.encode(text), }
 }
 
 ///|
 /// An empty option such as If-None-Match.
-pub fn CoapOption::flag(number : Int) -> CoapOption {
-  { number: number, value: Bytes::from_array([]) }
+pub fn CoapOption::flag(number : Int32) -> CoapOption {
+  { number, value: Bytes::from_array([]), }
 }
 
 ///|
 /// An unsigned integer option, encoded in the shortest big-endian form as
 /// required by RFC 7252 section 3.2.  Zero encodes to a zero-length value.
-pub fn CoapOption::uint(number : Int, value : Int) -> CoapOption {
+pub fn CoapOption::uint(number : Int32, value : Int32) -> CoapOption {
   let v = value & 0xFFFFFFFF
   let arr : Array[Byte] = []
   if v >= 0x1000000 {
@@ -140,11 +140,11 @@ pub fn CoapOption::uint(number : Int, value : Int) -> CoapOption {
   } else if v >= 1 {
     arr.push(int_byte(v))
   }
-  { number: number, value: Bytes::from_array(arr) }
+  { number, value: Bytes::from_array(arr), }
 }
 
 ///|
-pub fn CoapOption::number(self : CoapOption) -> Int {
+pub fn CoapOption::number(self : CoapOption) -> Int32 {
   self.number
 }
 
@@ -156,7 +156,7 @@ pub fn CoapOption::value(self : CoapOption) -> Bytes {
 ///|
 /// Big-endian unsigned value.  `None` when the value is longer than four
 /// bytes, which RFC 7252 forbids for every option defined today.
-pub fn CoapOption::uint_value(self : CoapOption) -> Int? {
+pub fn CoapOption::uint_value(self : CoapOption) -> Int32? {
   let n = self.value.length().to_int()
   if n > 4 {
     return None
@@ -184,7 +184,7 @@ pub fn CoapOption::is_empty(self : CoapOption) -> Bool {
 /// the payload begins (or the buffer length when there is no payload).
 pub struct OptionList {
   options : Array[CoapOption]
-  payload_start : Int
+  payload_start : Int32
 }
 
 ///|
@@ -194,7 +194,10 @@ pub struct OptionList {
 /// packs a 4-bit delta and a 4-bit length.  The values 13 and 14 escape to a
 /// one- or two-byte extension; 15 means "payload marker" in the delta position
 /// and is reserved in the length position.
-pub fn scan_options(data : Bytes, start : Int) -> Result[OptionList, DecodeError] {
+pub fn scan_options(
+  data : Bytes,
+  start : Int32,
+) -> Result[OptionList, DecodeError] {
   let n = data.length().to_int()
   let options : Array[CoapOption] = []
   let mut i = start
@@ -205,7 +208,7 @@ pub fn scan_options(data : Bytes, start : Int) -> Result[OptionList, DecodeError
       if i + 1 >= n {
         return Err(EmptyPayload(i))
       }
-      return Ok({ options: options, payload_start: i + 1 })
+      return Ok({ options, payload_start: i + 1, })
     }
     let head_offset = i
     let mut delta = head >> 4
@@ -244,17 +247,17 @@ pub fn scan_options(data : Bytes, start : Int) -> Result[OptionList, DecodeError
     if i + len > n {
       return Err(Truncated(i))
     }
-    options.push({ number: last + delta, value: slice_bytes(data, i, i + len) })
+    options.push({ number: last + delta, value: slice_bytes(data, i, i + len), })
     i = i + len
     last = last + delta
   }
-  Ok({ options: options, payload_start: n })
+  Ok({ options, payload_start: n, })
 }
 
 ///|
 /// Split a value into the wire nibble plus the number of extension bytes and
 /// the extension value, following the same table as the decoder.
-fn split_nibble(v : Int) -> (Int, Int, Int) {
+fn split_nibble(v : Int32) -> (Int32, Int32, Int32) {
   if v < 13 {
     (v, 0, 0)
   } else if v < 269 {
@@ -267,9 +270,11 @@ fn split_nibble(v : Int) -> (Int, Int, Int) {
 ///|
 /// Append the encoding of `opt` to `out`, given the previously emitted option
 /// number `last` (deltas are relative to it).
-pub fn encode_option(out : Array[Byte], last : Int, opt : CoapOption) -> Unit {
+pub fn encode_option(out : Array[Byte], last : Int32, opt : CoapOption) -> Unit {
   let (delta_nibble, delta_ext_len, delta_ext) = split_nibble(opt.number - last)
-  let (len_nibble, len_ext_len, len_ext) = split_nibble(opt.value.length().to_int())
+  let (len_nibble, len_ext_len, len_ext) = split_nibble(
+    opt.value.length().to_int(),
+  )
   out.push(int_byte((delta_nibble << 4) | len_nibble))
   if delta_ext_len == 1 {
     out.push(int_byte(delta_ext))
@@ -293,7 +298,7 @@ pub fn encode_option(out : Array[Byte], last : Int, opt : CoapOption) -> Unit {
 /// wire; keeping equal numbers in insertion order preserves the repetition
 /// order of Uri-Path and Uri-Query segments.
 pub fn sort_options(options : Array[CoapOption]) -> Array[CoapOption] {
-  let order : Array[Int] = []
+  let order : Array[Int32] = []
   let n = options.length().to_int()
   for i in 0..<n {
     order.push(i)
@@ -318,7 +323,11 @@ pub fn sort_options(options : Array[CoapOption]) -> Array[CoapOption] {
 ///|
 /// Join the text values of every option with the given number using
 /// `separator`, e.g. the segments of Uri-Path into `/a/b`.
-pub fn join_option_text(options : Array[CoapOption], number : Int, separator : String) -> String {
+pub fn join_option_text(
+  options : Array[CoapOption],
+  number : Int32,
+  separator : String,
+) -> String {
   let buf = @buffer.Buffer(capacity=64)
   let mut first = true
   for opt in options {

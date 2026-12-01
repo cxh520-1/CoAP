@@ -40,8 +40,9 @@ test "code classes are classified correctly" {
 
 ///|
 test "plain GET encodes to the canonical eight bytes" {
-  let request = Message::new(Con, Code::get(), 0x7D34, b"\x01")
-    .set_uri_path("/test")
+  let request = Message::new(Con, Code::get(), 0x7D34, b"\x01").set_uri_path(
+    "/test",
+  )
   let wire = must_encode(request)
   assert_eq(hex_encode(wire), "41017d3401b474657374")
 }
@@ -76,7 +77,7 @@ test "options are emitted in ascending order regardless of insertion order" {
     .add_option(CoapOption::text(OPT_URI_PATH, "a"))
   let wire = must_encode(msg)
   let decoded = must_decode(wire)
-  let numbers : Array[Int] = []
+  let numbers : Array[Int32] = []
   for opt in decoded.options() {
     numbers.push(opt.number())
   }

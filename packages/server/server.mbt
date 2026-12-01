@@ -2,7 +2,7 @@
 /// Options that this endpoint understands.  Unrecognised *critical* options
 /// (odd numbers) must be answered with `4.02 Bad Option` per RFC 7252 section
 /// 5.4.1, while elective ones may be ignored.
-fn is_known_option(number : Int) -> Bool {
+fn is_known_option(number : Int32) -> Bool {
   match number {
     @wire.OPT_IF_MATCH
     | @wire.OPT_URI_HOST
@@ -25,7 +25,7 @@ fn is_known_option(number : Int) -> Bool {
 
 ///|
 /// First unrecognised critical option in the message, if any.
-pub fn unknown_critical_option(msg : @wire.Message) -> Int? {
+pub fn unknown_critical_option(msg : @wire.Message) -> Int32? {
   for opt in msg.options() {
     if opt.number() % 2 == 1 && !is_known_option(opt.number()) {
       return Some(opt.number())
@@ -52,8 +52,8 @@ struct PendingUpload {
 pub struct Server {
   mut resources : Array[Resource]
   registry : @observe.Registry
-  max_body : Int
-  preferred_szx : Int
+  max_body : Int32
+  preferred_szx : Int32
   mut uploads : Array[PendingUpload]
 }
 
@@ -71,18 +71,18 @@ pub fn Server::new() -> Server {
 }
 
 ///|
-pub fn Server::with_max_body(self : Server, max_body : Int) -> Server {
+pub fn Server::with_max_body(self : Server, max_body : Int32) -> Server {
   {
     resources: self.resources,
     registry: self.registry,
-    max_body: max_body,
+    max_body,
     preferred_szx: self.preferred_szx,
     uploads: self.uploads,
   }
 }
 
 ///|
-pub fn Server::with_preferred_szx(self : Server, szx : Int) -> Server {
+pub fn Server::with_preferred_szx(self : Server, szx : Int32) -> Server {
   {
     resources: self.resources,
     registry: self.registry,
@@ -180,9 +180,19 @@ pub fn Server::handle_wire(
 ///|
 /// Dispatch a request to a handler, applying the cross-cutting rules first:
 /// critical options, discovery, block-wise upload, observe registration.
-fn Server::respond(self : Server, remote : String, msg : @wire.Message) -> Response? {
+fn Server::respond(
+  self : Server,
+  remote : String,
+  msg : @wire.Message,
+) -> Response? {
   match unknown_critical_option(msg) {
-    Some(number) => return Some(Response::error(@wire.Code::bad_option(), "unknown critical option \{number}"))
+    Some(number) =>
+      return Some(
+        Response::error(
+          @wire.Code::bad_option(),
+          "unknown critical option \{number}",
+        ),
+      )
     None => ()
   }
   let path = msg.uri_path()
@@ -193,24 +203,27 @@ fn Server::respond(self : Server, remote : String, msg : @wire.Message) -> Respo
   }
   let resource = match self.resource(path) {
     Some(res) => res
-    None => return Some(Response::error(@wire.Code::not_found(), "no resource at \{path}"))
+    None =>
+      return Some(
+        Response::error(@wire.Code::not_found(), "no resource at \{path}"),
+      )
   }
   // Uploads: a Block1 request carries a fragment of a larger body.
   let mut request = Request::new(msg, path, remote)
   match @blockwise.Block::from_message(msg, @wire.OPT_BLOCK1) {
     Ok(None) => ()
-    Ok(Some(block)) => {
+    Ok(Some(block)) =>
       match self.accept_upload(remote, path, block, msg.payload()) {
         // The fragment was stored but the body is still incomplete: answer
         // 2.31 Continue and echo the block number that was accepted.
         Ok(None) =>
           return Some(
-            Response::new(@wire.Code::continue_())
-              .with_option(block.ack().to_option(@wire.OPT_BLOCK1)),
+            Response::new(@wire.Code::continue_()).with_option(
+              block.ack().to_option(@wire.OPT_BLOCK1),
+            ),
           )
-        Ok(Some(full)) => {
+        Ok(Some(full)) =>
           request = Request::new(msg.with_payload(full), path, remote)
-        }
         Err(err) => {
           let (code, expected) = match err {
             @blockwise.UnexpectedBlock(expected, _) =>
@@ -223,12 +236,12 @@ fn Server::respond(self : Server, remote : String, msg : @wire.Message) -> Respo
           // the server expects next, which is how the client resynchronises.
           let hint = @blockwise.Block::new(expected, false, block.szx())
           return Some(
-            Response::error(code, "\{err}")
-              .with_option(hint.to_option(@wire.OPT_BLOCK1)),
+            Response::error(code, "\{err}").with_option(
+              hint.to_option(@wire.OPT_BLOCK1),
+            ),
           )
         }
       }
-    }
     Err(err) => return Some(Response::error(@wire.Code::bad_option(), "\{err}"))
   }
   // Observe registration is only meaningful for GET on an observable resource.
@@ -238,7 +251,9 @@ fn Server::respond(self : Server, remote : String, msg : @wire.Message) -> Respo
       @observe.Register => {
         let seq = self.registry.subscribe(path, remote, msg.token(), 0)
         let reply = resource.handle(request)
-        return Some(reply.with_option(@wire.CoapOption::uint(@wire.OPT_OBSERVE, seq)))
+        return Some(
+          reply.with_option(@wire.CoapOption::uint(@wire.OPT_OBSERVE, seq)),
+        )
       }
       @observe.Deregister => {
         self.registry.unsubscribe(path, remote, msg.token()) |> ignore
@@ -273,7 +288,7 @@ fn Server::accept_upload(
       return Err(@blockwise.UnexpectedBlock(0, block.num()))
     }
     self.uploads.push({
-      key: key,
+      key,
       assembler: @blockwise.Block1Assembler::new(block.szx(), self.max_body),
     })
     index = self.uploads.length().to_int() - 1
@@ -310,18 +325,28 @@ fn Server::accept_upload(
 /// Turn a handler response into a wire message: match the request's message
 /// type, reuse its token, and apply Block2 when the body does not fit one
 /// block.
-fn Server::build_reply(self : Server, request : @wire.Message, reply : Response) -> @wire.Message {
+fn Server::build_reply(
+  self : Server,
+  request : @wire.Message,
+  reply : Response,
+) -> @wire.Message {
   let typ = match request.typ() {
     @wire.Con => @wire.Ack
     _ => @wire.Non
   }
-  let mut out = @wire.Message::new(typ, reply.code(), request.message_id(), request.token())
+  let mut out = @wire.Message::new(
+    typ,
+    reply.code(),
+    request.message_id(),
+    request.token(),
+  )
   for opt in reply.options() {
     out = out.add_option(opt)
   }
   let body = reply.payload()
   let body_len = body.length().to_int()
-  let requested = match @blockwise.Block::from_message(request, @wire.OPT_BLOCK2) {
+  let requested = match
+    @blockwise.Block::from_message(request, @wire.OPT_BLOCK2) {
     Ok(block) => block
     Err(_) => None
   }
@@ -340,14 +365,16 @@ fn Server::build_reply(self : Server, request : @wire.Message, reply : Response)
       if @blockwise.block2_out_of_range(body, effective) {
         return out
           .with_code(@wire.Code::bad_option())
-          .with_payload(@utf8.encode("block \{num} is past the end of the resource"))
+          .with_payload(
+            @utf8.encode("block \{num} is past the end of the resource"),
+          )
       }
       let slice = @blockwise.slice_for_block2(body, effective)
       out = out.add_option(slice.block().to_option(@wire.OPT_BLOCK2))
       payload = slice.payload()
     }
-    None => {
-      if body_len > (1 << (self.preferred_szx + 4)) {
+    None =>
+      if body_len > 1 << (self.preferred_szx + 4) {
         let slice = @blockwise.slice_for_block2(
           body,
           @blockwise.Block::new(0, false, self.preferred_szx),
@@ -355,7 +382,6 @@ fn Server::build_reply(self : Server, request : @wire.Message, reply : Response)
         out = out.add_option(slice.block().to_option(@wire.OPT_BLOCK2))
         payload = slice.payload()
       }
-    }
   }
   if request.has_option(@wire.OPT_SIZE2) || body_len > 1024 {
     out = out.add_option(@wire.CoapOption::uint(@wire.OPT_SIZE2, body_len))
@@ -365,7 +391,7 @@ fn Server::build_reply(self : Server, request : @wire.Message, reply : Response)
 
 ///|
 /// Number of observers currently registered for a path.
-pub fn Server::observer_count(self : Server, path : String) -> Int {
+pub fn Server::observer_count(self : Server, path : String) -> Int32 {
   self.registry.of_path(path).length().to_int()
 }
 
@@ -379,8 +405,8 @@ pub fn Server::notifications(
   path : String,
   code : @wire.Code,
   body : Bytes,
-  now : Int,
-  next_mid : () -> Int,
+  now : Int32,
+  next_mid : () -> Int32,
 ) -> Array[@wire.Message] {
   let subs = self.registry.touch(path, now)
   let out : Array[@wire.Message] = []

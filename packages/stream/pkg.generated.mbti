@@ -18,7 +18,7 @@ pub const LENGTH_EXT_32 : Int32 = 65805
 
 pub const LENGTH_EXT_8 : Int32 = 13
 
-pub fn abort(String) -> @wire.Message
+pub fn abort_message(String) -> @wire.Message
 
 pub fn csm(Int32, Bool) -> @wire.Message
 
@@ -39,7 +39,7 @@ pub struct Connection {
   mut remote_block_wise : Bool
 }
 pub fn Connection::csm_received(Self) -> Bool
-pub fn Connection::initial_csm(Self, Int32, Bool) -> @wire.Message
+pub fn Connection::initial_csm(Int32, Bool) -> @wire.Message
 pub fn Connection::new() -> Self
 pub fn Connection::on_message(Self, @wire.Message) -> StreamEvent
 pub fn Connection::remote_block_wise(Self) -> Bool

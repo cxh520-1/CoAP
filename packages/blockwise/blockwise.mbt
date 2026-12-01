@@ -5,37 +5,37 @@
 /// the `M` (more) flag in bit 3 and `SZX` in the low three bits.  The block
 /// size is `2^(SZX + 4)`, so SZX 0 is 16 bytes and SZX 6 is 1024 bytes.
 pub struct Block {
-  num : Int
+  num : Int32
   more : Bool
-  szx : Int
+  szx : Int32
 }
 
 ///|
 /// Largest block size SZX can express; SZX 7 is BERT and only valid on
 /// reliable transports (RFC 8323 section 6).
-pub const MAX_SZX : Int = 6
+pub const MAX_SZX : Int32 = 6
 
 ///|
 /// Smallest block size, 16 bytes.
-pub const MIN_SZX : Int = 0
+pub const MIN_SZX : Int32 = 0
 
 ///|
-pub fn Block::new(num : Int, more : Bool, szx : Int) -> Block {
-  { num: num, more: more, szx: szx }
+pub fn Block::new(num : Int32, more : Bool, szx : Int32) -> Block {
+  { num, more, szx, }
 }
 
 ///|
 /// A single, complete block covering the whole representation.
-pub fn Block::whole(size : Int) -> Block {
+pub fn Block::whole(size : Int32) -> Block {
   let mut szx = MIN_SZX
-  while szx < MAX_SZX && (1 << (szx + 4)) < size {
+  while szx < MAX_SZX && 1 << (szx + 4) < size {
     szx = szx + 1
   }
-  { num: 0, more: false, szx: szx }
+  { num: 0, more: false, szx, }
 }
 
 ///|
-pub fn Block::num(self : Block) -> Int {
+pub fn Block::num(self : Block) -> Int32 {
   self.num
 }
 
@@ -45,19 +45,19 @@ pub fn Block::more(self : Block) -> Bool {
 }
 
 ///|
-pub fn Block::szx(self : Block) -> Int {
+pub fn Block::szx(self : Block) -> Int32 {
   self.szx
 }
 
 ///|
 /// Number of payload bytes in one block of this size class.
-pub fn Block::size(self : Block) -> Int {
+pub fn Block::size(self : Block) -> Int32 {
   1 << (self.szx + 4)
 }
 
 ///|
 /// Byte offset of this block inside the representation.
-pub fn Block::offset(self : Block) -> Int {
+pub fn Block::offset(self : Block) -> Int32 {
   self.num * self.size()
 }
 
@@ -65,31 +65,31 @@ pub fn Block::offset(self : Block) -> Int {
 /// The same block with the more flag cleared, which is what a server echoes in
 /// a 2.31 Continue response.
 pub fn Block::ack(self : Block) -> Block {
-  { num: self.num, more: false, szx: self.szx }
+  { num: self.num, more: false, szx: self.szx, }
 }
 
 ///|
-pub fn Block::with_num(self : Block, num : Int) -> Block {
-  { num: num, more: self.more, szx: self.szx }
+pub fn Block::with_num(self : Block, num : Int32) -> Block {
+  { num, more: self.more, szx: self.szx, }
 }
 
 ///|
 pub fn Block::with_more(self : Block, more : Bool) -> Block {
-  { num: self.num, more: more, szx: self.szx }
+  { num: self.num, more, szx: self.szx, }
 }
 
 ///|
-pub fn Block::with_szx(self : Block, szx : Int) -> Block {
-  { num: self.num, more: self.more, szx: szx }
+pub fn Block::with_szx(self : Block, szx : Int32) -> Block {
+  { num: self.num, more: self.more, szx, }
 }
 
 ///|
 /// Largest SZX whose block size is at most `size`, clamped to the 16..1024
 /// range the option can express.  This is the "fit the block into a budget"
 /// direction; `Block::whole` needs the opposite and computes it itself.
-pub fn szx_for_size(size : Int) -> Int {
+pub fn szx_for_size(size : Int32) -> Int32 {
   let mut szx = MAX_SZX
-  while szx > MIN_SZX && (1 << (szx + 4)) > size {
+  while szx > MIN_SZX && 1 << (szx + 4) > size {
     szx = szx - 1
   }
   szx
@@ -98,8 +98,10 @@ pub fn szx_for_size(size : Int) -> Int {
 ///|
 /// Encode as a CoAP option with the given option number (Block1 = 27,
 /// Block2 = 23).
-pub fn Block::to_option(self : Block, number : Int) -> @wire.CoapOption {
-  let raw = (self.num << 4) | (if self.more { 0x8 } else { 0x0 }) | (self.szx & 0x7)
+pub fn Block::to_option(self : Block, number : Int32) -> @wire.CoapOption {
+  let raw = (self.num << 4) |
+    (if self.more { 0x8 } else { 0x0 }) |
+    (self.szx & 0x7)
   let arr : Array[Byte] = []
   if raw >= 0x10000 {
     arr.push(@wire.int_byte(raw >> 16))
@@ -116,7 +118,10 @@ pub fn Block::to_option(self : Block, number : Int) -> @wire.CoapOption {
 
 ///|
 /// Decode the Block1 / Block2 option of a message, if present.
-pub fn Block::from_message(msg : @wire.Message, number : Int) -> Result[Block?, BlockError] {
+pub fn Block::from_message(
+  msg : @wire.Message,
+  number : Int32,
+) -> Result[Block?, BlockError] {
   match msg.option(number) {
     None => Ok(None)
     Some(opt) => {
@@ -132,7 +137,7 @@ pub fn Block::from_message(msg : @wire.Message, number : Int) -> Result[Block?, 
       if num > 0xFFFFF {
         return Err(BlockNumberTooLarge(num))
       }
-      Ok(Some({ num: num, more: (value & 0x8) != 0, szx: szx }))
+      Ok(Some({ num, more: (value & 0x8) != 0, szx, }))
     }
   }
 }
@@ -149,27 +154,30 @@ pub impl Show for Block with fn to_string(self) {
 pub(all) enum BlockError {
   /// 4.08: the peer skipped or repeated a block.  Carries the expected and the
   /// received block number.
-  UnexpectedBlock(Int, Int)
+  UnexpectedBlock(Int32, Int32)
   /// 4.13: the peer asked for a size this endpoint will not use.
-  SzxTooSmall(Int, Int)
+  SzxTooSmall(Int32, Int32)
   /// 4.13: the payload is larger than the declared block size.
-  PayloadTooLarge(Int, Int)
+  PayloadTooLarge(Int32, Int32)
   /// 4.02: SZX 7 (BERT) requires a reliable transport.
   BertNotSupported
   /// 4.02: the option value does not fit in three bytes.
-  BlockValueTooLong(Int)
+  BlockValueTooLong(Int32)
   /// 4.02: NUM above 2^20-1.
-  BlockNumberTooLarge(Int)
+  BlockNumberTooLarge(Int32)
 }
 
 ///|
 pub impl Show for BlockError with fn to_string(self) {
   match self {
     UnexpectedBlock(expected, got) => "expected block \{expected}, got \{got}"
-    SzxTooSmall(requested, supported) => "block size class \{requested} is larger than \{supported}"
-    PayloadTooLarge(got, allowed) => "block carries \{got} bytes, at most \{allowed} allowed"
+    SzxTooSmall(requested, supported) =>
+      "block size class \{requested} is larger than \{supported}"
+    PayloadTooLarge(got, allowed) =>
+      "block carries \{got} bytes, at most \{allowed} allowed"
     BertNotSupported => "SZX 7 (BERT) is only valid on reliable transports"
-    BlockValueTooLong(bytes) => "block option is \{bytes} bytes, at most 3 allowed"
+    BlockValueTooLong(bytes) =>
+      "block option is \{bytes} bytes, at most 3 allowed"
     BlockNumberTooLarge(num) => "block number \{num} exceeds 2^20-1"
   }
 }
@@ -192,38 +200,38 @@ pub(all) enum Block1Status {
 /// testable without a socket.
 pub struct Block1Assembler {
   mut body : Array[Byte]
-  mut szx : Int
-  max_body : Int
+  mut szx : Int32
+  max_body : Int32
 }
 
 ///|
 /// Start an assembler that will accept up to `max_body` bytes in total.  The
 /// limit is the server's protection against memory exhaustion and maps onto
 /// `4.13 Request Entity Too Large` with a Size1 hint.
-pub fn Block1Assembler::new(szx : Int, max_body : Int) -> Block1Assembler {
-  { body: [], szx: szx, max_body: max_body }
+pub fn Block1Assembler::new(szx : Int32, max_body : Int32) -> Block1Assembler {
+  { body: [], szx, max_body, }
 }
 
 ///|
-pub fn Block1Assembler::szx(self : Block1Assembler) -> Int {
+pub fn Block1Assembler::szx(self : Block1Assembler) -> Int32 {
   self.szx
 }
 
 ///|
 /// Bytes accepted so far.
-pub fn Block1Assembler::received(self : Block1Assembler) -> Int {
+pub fn Block1Assembler::received(self : Block1Assembler) -> Int32 {
   self.body.length().to_int()
 }
 
 ///|
 /// The block number the peer should send next.
-pub fn Block1Assembler::expected_num(self : Block1Assembler) -> Int {
+pub fn Block1Assembler::expected_num(self : Block1Assembler) -> Int32 {
   self.body.length().to_int() / (1 << (self.szx + 4))
 }
 
 ///|
 /// Discard the partial body, e.g. after a timeout or an out-of-order block.
-pub fn Block1Assembler::reset(self : Block1Assembler, szx : Int) -> Unit {
+pub fn Block1Assembler::reset(self : Block1Assembler, szx : Int32) -> Unit {
   self.body = []
   self.szx = szx
 }
@@ -297,11 +305,14 @@ pub fn slice_for_block2(body : Bytes, block : Block) -> Block2Slice {
     end = total
   }
   if start > total {
-    return { payload: @wire.slice_bytes(body, 0, 0), block: block.with_more(false) }
+    return {
+      payload: @wire.slice_bytes(body, 0, 0),
+      block: block.with_more(false),
+    }
   }
   {
     payload: @wire.slice_bytes(body, start, end),
-    block: { num: block.num, more: end < total, szx: block.szx },
+    block: { num: block.num, more: end < total, szx: block.szx, },
   }
 }
 
@@ -316,7 +327,7 @@ pub fn block2_out_of_range(body : Bytes, block : Block) -> Bool {
 
 ///|
 /// Number of blocks a body of `total` bytes needs at the given size class.
-pub fn block_count(total : Int, szx : Int) -> Int {
+pub fn block_count(total : Int32, szx : Int32) -> Int32 {
   let size = 1 << (szx + 4)
   if total <= 0 {
     0

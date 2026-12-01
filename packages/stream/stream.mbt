@@ -11,26 +11,26 @@
 /// | Len |TKL|  ext    | Code | Token | Options | 0xFF... |
 /// +---------+---------+------+-------+---------+---------+
 /// ```
-pub const LENGTH_EXT_8 : Int = 13
+pub const LENGTH_EXT_8 : Int32 = 13
 
 ///|
-pub const LENGTH_EXT_16 : Int = 269
+pub const LENGTH_EXT_16 : Int32 = 269
 
 ///|
-pub const LENGTH_EXT_32 : Int = 65805
+pub const LENGTH_EXT_32 : Int32 = 65805
 
 ///|
 /// CSM option numbers (RFC 8323 section 5.3).  Signalling options live in their
 /// own number space, they are not CoAP request options.
-pub const CSM_MAX_MESSAGE_SIZE : Int = 2
+pub const CSM_MAX_MESSAGE_SIZE : Int32 = 2
 
 ///|
-pub const CSM_BLOCK_WISE_TRANSFER : Int = 4
+pub const CSM_BLOCK_WISE_TRANSFER : Int32 = 4
 
 ///|
 /// The default Max-Message-Size, 1152 bytes, inherited from RFC 7252 section
 /// 4.6.
-pub const DEFAULT_MAX_MESSAGE_SIZE : Int = 1152
+pub const DEFAULT_MAX_MESSAGE_SIZE : Int32 = 1152
 
 ///|
 /// Encode one message as a CoAP-over-TCP frame.
@@ -93,18 +93,21 @@ pub struct Decoder {
 
 ///|
 pub fn Decoder::new() -> Decoder {
-  { buffer: [] }
+  { buffer: [], }
 }
 
 ///|
 /// Bytes waiting for the rest of their frame.
-pub fn Decoder::buffered(self : Decoder) -> Int {
+pub fn Decoder::buffered(self : Decoder) -> Int32 {
   self.buffer.length().to_int()
 }
 
 ///|
 /// Append a chunk and return every complete message it completed.
-pub fn Decoder::push(self : Decoder, chunk : Bytes) -> Result[Array[@wire.Message], @wire.DecodeError] {
+pub fn Decoder::push(
+  self : Decoder,
+  chunk : Bytes,
+) -> Result[Array[@wire.Message], @wire.DecodeError] {
   for i in 0..<chunk.length().to_int() {
     self.buffer.push(chunk[i])
   }
@@ -158,9 +161,17 @@ pub fn Decoder::push(self : Decoder, chunk : Bytes) -> Result[Array[@wire.Messag
     }
     let code_at = consumed + 1 + ext_len
     let code = @wire.Code::new(@wire.byte_int(self.buffer[code_at]))
-    let token = @wire.slice_bytes(Bytes::from_array(self.buffer), code_at + 1, code_at + 1 + tkl)
+    let token = @wire.slice_bytes(
+      Bytes::from_array(self.buffer),
+      code_at + 1,
+      code_at + 1 + tkl,
+    )
     let tail_start = code_at + 1 + tkl
-    let tail = @wire.slice_bytes(Bytes::from_array(self.buffer), tail_start, tail_start + body_len)
+    let tail = @wire.slice_bytes(
+      Bytes::from_array(self.buffer),
+      tail_start,
+      tail_start + body_len,
+    )
     let scanned = match @wire.scan_options(tail, 0) {
       Ok(list) => list
       Err(err) => return Err(err)
@@ -172,8 +183,8 @@ pub fn Decoder::push(self : Decoder, chunk : Bytes) -> Result[Array[@wire.Messag
     }
     messages.push(
       @wire.Message::new(@wire.Non, code, 0, token)
-        .add_options(scanned.options)
-        .with_payload(payload),
+      .add_options(scanned.options)
+      .with_payload(payload),
     )
     consumed = consumed + total
   }
@@ -189,10 +200,12 @@ pub fn Decoder::push(self : Decoder, chunk : Bytes) -> Result[Array[@wire.Messag
 ///|
 /// A Capabilities and Settings Message.  `max_message_size` of 0 means "keep the
 /// default of 1152".
-pub fn csm(max_message_size : Int, block_wise : Bool) -> @wire.Message {
+pub fn csm(max_message_size : Int32, block_wise : Bool) -> @wire.Message {
   let mut msg = @wire.Message::new(@wire.Non, @wire.Code::csm(), 0, b"")
   if max_message_size > 0 {
-    msg = msg.add_option(@wire.CoapOption::uint(CSM_MAX_MESSAGE_SIZE, max_message_size))
+    msg = msg.add_option(
+      @wire.CoapOption::uint(CSM_MAX_MESSAGE_SIZE, max_message_size),
+    )
   }
   if block_wise {
     msg = msg.add_option(@wire.CoapOption::flag(CSM_BLOCK_WISE_TRANSFER))
@@ -228,7 +241,9 @@ pub fn release() -> @wire.Message {
 ///|
 /// An Abort with a diagnostic payload, sent right before the connection closes.
 pub fn abort_message(diagnostic : String) -> @wire.Message {
-  @wire.Message::new(@wire.Non, @wire.Code::abort(), 0, b"").with_payload_text(diagnostic)
+  @wire.Message::new(@wire.Non, @wire.Code::abort(), 0, b"").with_payload_text(
+    diagnostic,
+  )
 }
 
 ///|
@@ -240,7 +255,7 @@ pub(all) enum StreamEvent {
   Response(@wire.Message)
   /// The peer announced its capabilities: max message size and block-wise
   /// support.
-  PeerCsm(Int, Bool)
+  PeerCsm(Int32, Bool)
   /// A keepalive that must be answered with a Pong carrying the same token.
   Ping(Bytes)
   /// A Pong, completing a Ping round trip.
@@ -255,19 +270,26 @@ pub(all) enum StreamEvent {
 /// Connection-level state: whether the peer's CSM arrived, and what it said.
 pub struct Connection {
   mut csm_received : Bool
-  mut remote_max_size : Int
+  mut remote_max_size : Int32
   mut remote_block_wise : Bool
 }
 
 ///|
 pub fn Connection::new() -> Connection {
-  { csm_received: false, remote_max_size: DEFAULT_MAX_MESSAGE_SIZE, remote_block_wise: false }
+  {
+    csm_received: false,
+    remote_max_size: DEFAULT_MAX_MESSAGE_SIZE,
+    remote_block_wise: false,
+  }
 }
 
 ///|
 /// The CSM that must be the first message each endpoint sends
 /// (RFC 8323 section 3.3).
-pub fn Connection::initial_csm(max_message_size : Int, block_wise : Bool) -> @wire.Message {
+pub fn Connection::initial_csm(
+  max_message_size : Int32,
+  block_wise : Bool,
+) -> @wire.Message {
   csm(max_message_size, block_wise)
 }
 
@@ -277,7 +299,7 @@ pub fn Connection::csm_received(self : Connection) -> Bool {
 }
 
 ///|
-pub fn Connection::remote_max_size(self : Connection) -> Int {
+pub fn Connection::remote_max_size(self : Connection) -> Int32 {
   self.remote_max_size
 }
 
@@ -288,7 +310,10 @@ pub fn Connection::remote_block_wise(self : Connection) -> Bool {
 
 ///|
 /// Classify an incoming message and update the connection state.
-pub fn Connection::on_message(self : Connection, msg : @wire.Message) -> StreamEvent {
+pub fn Connection::on_message(
+  self : Connection,
+  msg : @wire.Message,
+) -> StreamEvent {
   if msg.code().bits() == @wire.Code::csm().bits() {
     self.csm_received = true
     match msg.uint_option(CSM_MAX_MESSAGE_SIZE) {

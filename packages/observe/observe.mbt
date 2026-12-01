@@ -13,13 +13,13 @@ pub(all) enum ObserveAction {
 ///|
 /// Sequence numbers are 24 bit and wrap around, so comparison has to be done
 /// modulo 2^24 rather than with `>`.
-pub const SEQ_MODULUS : Int = 1 << 24
+pub const SEQ_MODULUS : Int32 = 1 << 24
 
 ///|
 /// If a notification arrives more than this many seconds after the previous
 /// one, it is considered fresh regardless of its sequence number
 /// (RFC 7641 section 3.4).  The value is 128 seconds.
-pub const FRESHNESS_WINDOW : Int = 128
+pub const FRESHNESS_WINDOW : Int32 = 128
 
 ///|
 /// Interpret the Observe option of a request.
@@ -36,7 +36,7 @@ pub fn request_action(msg : @wire.Message) -> ObserveAction {
 
 ///|
 /// The Observe option value of a notification, if the message carries one.
-pub fn observe_value(msg : @wire.Message) -> Int? {
+pub fn observe_value(msg : @wire.Message) -> Int32? {
   msg.uint_option(@wire.OPT_OBSERVE)
 }
 
@@ -55,10 +55,10 @@ pub fn is_notification(msg : @wire.Message) -> Bool {
 /// proves it (more than 128 seconds since the last one) or when the sequence
 /// number advanced by less than half the modulus.
 pub fn is_newer(
-  previous_value : Int,
-  previous_time : Int,
-  next_value : Int,
-  next_time : Int,
+  previous_value : Int32,
+  previous_time : Int32,
+  next_value : Int32,
+  next_time : Int32,
 ) -> Bool {
   if next_time > previous_time + FRESHNESS_WINDOW {
     return true
@@ -81,8 +81,8 @@ pub struct Subscription {
   path : String
   remote : String
   token : Bytes
-  mut seq : Int
-  mut last_sent : Int
+  mut seq : Int32
+  mut last_sent : Int32
 }
 
 ///|
@@ -101,7 +101,7 @@ pub fn Subscription::token(self : Subscription) -> Bytes {
 }
 
 ///|
-pub fn Subscription::seq(self : Subscription) -> Int {
+pub fn Subscription::seq(self : Subscription) -> Int32 {
   self.seq
 }
 
@@ -109,7 +109,7 @@ pub fn Subscription::seq(self : Subscription) -> Int {
 /// Advance this subscription to the next sequence number and remember when it
 /// was last sent.  Mutating through `self` is what makes the registry a live
 /// structure rather than a list of values.
-pub fn Subscription::bump(self : Subscription, now : Int) -> Int {
+pub fn Subscription::bump(self : Subscription, now : Int32) -> Int32 {
   self.seq = (self.seq + 1) % SEQ_MODULUS
   self.last_sent = now
   self.seq
@@ -125,11 +125,11 @@ pub struct Registry {
 
 ///|
 pub fn Registry::new() -> Registry {
-  { items: [] }
+  { items: [], }
 }
 
 ///|
-pub fn Registry::len(self : Registry) -> Int {
+pub fn Registry::len(self : Registry) -> Int32 {
   self.items.length().to_int()
 }
 
@@ -142,8 +142,8 @@ pub fn Registry::subscribe(
   path : String,
   remote : String,
   token : Bytes,
-  seq : Int,
-) -> Int {
+  seq : Int32,
+) -> Int32 {
   let kept : Array[Subscription] = []
   for item in self.items {
     let same = item.path == path && item.remote == remote && item.token == token
@@ -151,14 +151,19 @@ pub fn Registry::subscribe(
       kept.push(item)
     }
   }
-  kept.push({ path: path, remote: remote, token: token, seq: seq, last_sent: 0 })
+  kept.push({ path, remote, token, seq, last_sent: 0, })
   self.items = kept
   seq
 }
 
 ///|
 /// Remove one observer.  Returns whether anything was removed.
-pub fn Registry::unsubscribe(self : Registry, path : String, remote : String, token : Bytes) -> Bool {
+pub fn Registry::unsubscribe(
+  self : Registry,
+  path : String,
+  remote : String,
+  token : Bytes,
+) -> Bool {
   let kept : Array[Subscription] = []
   let mut removed = false
   for item in self.items {
@@ -175,7 +180,7 @@ pub fn Registry::unsubscribe(self : Registry, path : String, remote : String, to
 
 ///|
 /// Drop every observer of a resource, e.g. when the resource is deleted.
-pub fn Registry::drop_path(self : Registry, path : String) -> Int {
+pub fn Registry::drop_path(self : Registry, path : String) -> Int32 {
   let kept : Array[Subscription] = []
   let mut dropped = 0
   for item in self.items {
@@ -204,7 +209,11 @@ pub fn Registry::of_path(self : Registry, path : String) -> Array[Subscription] 
 ///|
 /// Advance the sequence number of every observer of `path` and return the
 /// pairs to notify.  The new value is `(previous + 1) mod 2^24`.
-pub fn Registry::touch(self : Registry, path : String, now : Int) -> Array[Subscription] {
+pub fn Registry::touch(
+  self : Registry,
+  path : String,
+  now : Int32,
+) -> Array[Subscription] {
   let out : Array[Subscription] = []
   for i in 0..<self.items.length().to_int() {
     let item = self.items[i]
@@ -224,10 +233,10 @@ pub fn notification(
   sub : Subscription,
   typ : @wire.MsgType,
   code : @wire.Code,
-  message_id : Int,
+  message_id : Int32,
   payload : Bytes,
 ) -> @wire.Message {
   @wire.Message::new(typ, code, message_id, sub.token)
-    .add_option(@wire.CoapOption::uint(@wire.OPT_OBSERVE, sub.seq))
-    .with_payload(payload)
+  .add_option(@wire.CoapOption::uint(@wire.OPT_OBSERVE, sub.seq))
+  .with_payload(payload)
 }

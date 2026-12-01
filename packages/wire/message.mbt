@@ -15,7 +15,7 @@ pub(all) enum MsgType {
 }
 
 ///|
-pub fn MsgType::bits(self : MsgType) -> Int {
+pub fn MsgType::bits(self : MsgType) -> Int32 {
   match self {
     Con => 0
     Non => 1
@@ -25,7 +25,7 @@ pub fn MsgType::bits(self : MsgType) -> Int {
 }
 
 ///|
-pub fn MsgType::from_bits(bits : Int) -> MsgType {
+pub fn MsgType::from_bits(bits : Int32) -> MsgType {
   match bits & 0x3 {
     0 => Con
     1 => Non
@@ -49,8 +49,8 @@ pub impl Show for MsgType with fn to_string(self) {
 /// wire.  Reachable only through misuse (a token longer than eight bytes, a
 /// message id outside `0..=65535`), never from decoded input.
 pub(all) enum EncodeError {
-  TokenTooLong(Int)
-  MessageIdOutOfRange(Int)
+  TokenTooLong(Int32)
+  MessageIdOutOfRange(Int32)
   PayloadOnEmptyMessage
 }
 
@@ -69,23 +69,28 @@ pub impl Show for EncodeError with fn to_string(self) {
 /// without understanding them.
 #derive(Eq, Debug)
 pub struct Message {
-  version : Int
+  version : Int32
   typ : MsgType
   code : Code
-  message_id : Int
+  message_id : Int32
   token : Bytes
   options : Array[CoapOption]
   payload : Bytes
 }
 
 ///|
-pub fn Message::new(typ : MsgType, code : Code, message_id : Int, token : Bytes) -> Message {
+pub fn Message::new(
+  typ : MsgType,
+  code : Code,
+  message_id : Int32,
+  token : Bytes,
+) -> Message {
   {
     version: 1,
-    typ: typ,
-    code: code,
+    typ,
+    code,
     message_id: message_id & 0xFFFF,
-    token: token,
+    token,
     options: [],
     payload: Bytes::from_array([]),
   }
@@ -102,7 +107,7 @@ pub fn Message::code(self : Message) -> Code {
 }
 
 ///|
-pub fn Message::message_id(self : Message) -> Int {
+pub fn Message::message_id(self : Message) -> Int32 {
   self.message_id
 }
 
@@ -130,7 +135,7 @@ pub fn Message::with_payload(self : Message, payload : Bytes) -> Message {
     message_id: self.message_id,
     token: self.token,
     options: self.options,
-    payload: payload,
+    payload,
   }
 }
 
@@ -144,7 +149,7 @@ pub fn Message::with_code(self : Message, code : Code) -> Message {
   {
     version: self.version,
     typ: self.typ,
-    code: code,
+    code,
     message_id: self.message_id,
     token: self.token,
     options: self.options,
@@ -156,7 +161,7 @@ pub fn Message::with_code(self : Message, code : Code) -> Message {
 pub fn Message::with_type(self : Message, typ : MsgType) -> Message {
   {
     version: self.version,
-    typ: typ,
+    typ,
     code: self.code,
     message_id: self.message_id,
     token: self.token,
@@ -166,7 +171,7 @@ pub fn Message::with_type(self : Message, typ : MsgType) -> Message {
 }
 
 ///|
-pub fn Message::with_message_id(self : Message, message_id : Int) -> Message {
+pub fn Message::with_message_id(self : Message, message_id : Int32) -> Message {
   {
     version: self.version,
     typ: self.typ,
@@ -188,13 +193,16 @@ pub fn Message::add_option(self : Message, opt : CoapOption) -> Message {
     code: self.code,
     message_id: self.message_id,
     token: self.token,
-    options: options,
+    options,
     payload: self.payload,
   }
 }
 
 ///|
-pub fn Message::add_options(self : Message, opts : Array[CoapOption]) -> Message {
+pub fn Message::add_options(
+  self : Message,
+  opts : Array[CoapOption],
+) -> Message {
   let options = self.options.copy()
   for opt in opts {
     options.push(opt)
@@ -205,14 +213,14 @@ pub fn Message::add_options(self : Message, opts : Array[CoapOption]) -> Message
     code: self.code,
     message_id: self.message_id,
     token: self.token,
-    options: options,
+    options,
     payload: self.payload,
   }
 }
 
 ///|
 /// First option with the given number, or `None`.
-pub fn Message::option(self : Message, number : Int) -> CoapOption? {
+pub fn Message::option(self : Message, number : Int32) -> CoapOption? {
   for opt in self.options {
     if opt.number == number {
       return Some(opt)
@@ -223,7 +231,7 @@ pub fn Message::option(self : Message, number : Int) -> CoapOption? {
 
 ///|
 /// Every occurrence of an option number, in wire order.
-pub fn Message::options_of(self : Message, number : Int) -> Array[CoapOption] {
+pub fn Message::options_of(self : Message, number : Int32) -> Array[CoapOption] {
   let out : Array[CoapOption] = []
   for opt in self.options {
     if opt.number == number {
@@ -234,7 +242,7 @@ pub fn Message::options_of(self : Message, number : Int) -> Array[CoapOption] {
 }
 
 ///|
-pub fn Message::has_option(self : Message, number : Int) -> Bool {
+pub fn Message::has_option(self : Message, number : Int32) -> Bool {
   match self.option(number) {
     Some(_) => true
     None => false
@@ -243,7 +251,7 @@ pub fn Message::has_option(self : Message, number : Int) -> Bool {
 
 ///|
 /// Unsigned integer option value, e.g. Observe, Max-Age, Content-Format.
-pub fn Message::uint_option(self : Message, number : Int) -> Int? {
+pub fn Message::uint_option(self : Message, number : Int32) -> Int32? {
   match self.option(number) {
     Some(opt) => opt.uint_value()
     None => None
@@ -321,7 +329,7 @@ pub fn Message::set_uri_query(self : Message, query : String) -> Message {
 
 ///|
 /// Content-Format of the payload, if present.
-pub fn Message::content_format(self : Message) -> Int? {
+pub fn Message::content_format(self : Message) -> Int32? {
   self.uint_option(OPT_CONTENT_FORMAT)
 }
 
@@ -339,7 +347,8 @@ pub fn Message::encode(self : Message) -> Result[Bytes, EncodeError] {
   if self.message_id < 0 || self.message_id > 0xFFFF {
     return Err(MessageIdOutOfRange(self.message_id))
   }
-  if self.code.is_empty() && (n_token > 0 || self.options.length() > 0 || self.payload.length() > 0) {
+  if self.code.is_empty() &&
+    (n_token > 0 || self.options.length() > 0 || self.payload.length() > 0) {
     return Err(PayloadOnEmptyMessage)
   }
   let out : Array[Byte] = []
@@ -405,12 +414,12 @@ pub fn Message::decode(data : Bytes) -> Result[Message, DecodeError] {
   }
   Ok({
     version: 1,
-    typ: typ,
-    code: code,
-    message_id: message_id,
-    token: token,
+    typ,
+    code,
+    message_id,
+    token,
     options: scanned.options,
-    payload: payload,
+    payload,
   })
 }
 
@@ -419,7 +428,9 @@ pub fn Message::decode(data : Bytes) -> Result[Message, DecodeError] {
 pub fn Message::to_line(self : Message) -> String {
   let buf = @buffer.Buffer(capacity=64)
   buf.write_utf8("\{self.typ}")
-  buf.write_utf8(" mid=\{self.message_id} \{self.code.reason()} tok=\{hex_encode(self.token)} path=\{self.uri_path()}")
+  buf.write_utf8(
+    " mid=\{self.message_id} \{self.code.reason()} tok=\{hex_encode(self.token)} path=\{self.uri_path()}",
+  )
   let query = self.uri_query()
   if query.length() > 0 {
     buf.write_utf8("?\{query}")
