@@ -96,6 +96,7 @@ pub const CT_CBOR : Int = 60
 ///|
 /// One option instance: a number plus an opaque value whose meaning depends
 /// on the number.  The codec never interprets values; typed accessors do.
+#derive(Eq, Debug)
 pub struct CoapOption {
   number : Int
   value : Bytes

@@ -67,6 +67,7 @@ pub impl Show for EncodeError with fn to_string(self) {
 /// A CoAP message in its decoded form.  `options` keeps every option in
 /// wire order, including repetitions, so a proxy can forward unknown options
 /// without understanding them.
+#derive(Eq, Debug)
 pub struct Message {
   version : Int
   typ : MsgType

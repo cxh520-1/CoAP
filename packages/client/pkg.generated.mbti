@@ -1,0 +1,71 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cxh520-1/coap/packages/client"
+
+import {
+  "cxh520-1/coap/packages/wire",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct Client {
+  params : Parameters
+  mut next_mid : Int32
+  mut next_token : Int32
+  mut exchanges : Array[Exchange]
+}
+pub fn Client::new() -> Self
+pub fn Client::observe(Self, String, Int32) -> @wire.Message
+pub fn Client::on_message(Self, @wire.Message) -> ClientEvent
+pub fn Client::parameters(Self) -> Parameters
+pub fn Client::pending(Self) -> Int32
+pub fn Client::request(Self, @wire.MsgType, @wire.Code, String, Int32) -> @wire.Message
+pub fn Client::tick(Self, Int32) -> Array[ClientAction]
+pub fn Client::with_block2(@wire.Message, Int32, Int32) -> @wire.Message
+pub fn Client::with_parameters(Self, Parameters) -> Self
+
+pub(all) enum ClientAction {
+  Retransmit(@wire.Message)
+  TimedOut(Bytes)
+}
+
+pub(all) enum ClientEvent {
+  Reply(@wire.Message)
+  Acknowledged
+  Reset
+  Unmatched
+}
+
+pub struct Exchange {
+  message : @wire.Message
+  token : Bytes
+  mut attempt : Int32
+  mut timeout : Int32
+  mut deadline : Int32
+  mut acked : Bool
+  mut observing : Bool
+}
+pub fn Exchange::attempt(Self) -> Int32
+pub fn Exchange::deadline(Self) -> Int32
+pub fn Exchange::is_acked(Self) -> Bool
+pub fn Exchange::mark_acked(Self) -> Unit
+pub fn Exchange::mark_observing(Self) -> Unit
+pub fn Exchange::message(Self) -> @wire.Message
+pub fn Exchange::reschedule(Self, Int32) -> Unit
+pub fn Exchange::timeout(Self) -> Int32
+pub fn Exchange::token(Self) -> Bytes
+
+pub struct Parameters {
+  ack_timeout : Int32
+  ack_random_factor_percent : Int32
+  max_retransmit : Int32
+}
+pub fn Parameters::default() -> Self
+pub fn Parameters::max_transmit_span(Self) -> Int32
+pub fn Parameters::max_transmit_wait(Self) -> Int32
+
+// Type aliases
+
+// Traits
