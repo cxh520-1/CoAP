@@ -1,0 +1,333 @@
+///|
+/// CoAP option numbers used by this implementation.  The table is the subset
+/// of the IANA registry that RFC 7252, RFC 7641, RFC 7959 and RFC 8613 need;
+/// unknown numbers are still preserved by the codec so that proxies do not
+/// corrupt traffic.
+pub const OPT_IF_MATCH : Int = 1
+
+///|
+pub const OPT_URI_HOST : Int = 3
+
+///|
+pub const OPT_ETAG : Int = 4
+
+///|
+pub const OPT_IF_NONE_MATCH : Int = 5
+
+///|
+pub const OPT_OBSERVE : Int = 6
+
+///|
+pub const OPT_URI_PORT : Int = 7
+
+///|
+pub const OPT_LOCATION_PATH : Int = 8
+
+///|
+pub const OPT_OSCORE : Int = 9
+
+///|
+pub const OPT_URI_PATH : Int = 11
+
+///|
+pub const OPT_CONTENT_FORMAT : Int = 12
+
+///|
+pub const OPT_MAX_AGE : Int = 14
+
+///|
+pub const OPT_URI_QUERY : Int = 15
+
+///|
+pub const OPT_HOP_LIMIT : Int = 16
+
+///|
+pub const OPT_ACCEPT : Int = 17
+
+///|
+pub const OPT_LOCATION_QUERY : Int = 20
+
+///|
+pub const OPT_BLOCK2 : Int = 23
+
+///|
+pub const OPT_BLOCK1 : Int = 27
+
+///|
+pub const OPT_SIZE2 : Int = 28
+
+///|
+pub const OPT_PROXY_URI : Int = 35
+
+///|
+pub const OPT_PROXY_SCHEME : Int = 39
+
+///|
+pub const OPT_SIZE1 : Int = 60
+
+///|
+pub const OPT_ECHO : Int = 252
+
+///|
+pub const OPT_NO_RESPONSE : Int = 258
+
+///|
+/// Media types that this project uses.  Only the numbers matter on the wire.
+pub const CT_TEXT_PLAIN : Int = 0
+
+///|
+pub const CT_LINK_FORMAT : Int = 40
+
+///|
+pub const CT_XML : Int = 41
+
+///|
+pub const CT_OCTET_STREAM : Int = 42
+
+///|
+pub const CT_EXI : Int = 47
+
+///|
+pub const CT_JSON : Int = 50
+
+///|
+pub const CT_CBOR : Int = 60
+
+///|
+/// One option instance: a number plus an opaque value whose meaning depends
+/// on the number.  The codec never interprets values; typed accessors do.
+pub struct CoapOption {
+  number : Int
+  value : Bytes
+}
+
+///|
+pub fn CoapOption::new(number : Int, value : Bytes) -> CoapOption {
+  { number: number, value: value }
+}
+
+///|
+/// A text-valued option such as Uri-Path or Uri-Host.
+pub fn CoapOption::text(number : Int, text : String) -> CoapOption {
+  { number: number, value: @utf8.encode(text) }
+}
+
+///|
+/// An empty option such as If-None-Match.
+pub fn CoapOption::flag(number : Int) -> CoapOption {
+  { number: number, value: Bytes::from_array([]) }
+}
+
+///|
+/// An unsigned integer option, encoded in the shortest big-endian form as
+/// required by RFC 7252 section 3.2.  Zero encodes to a zero-length value.
+pub fn CoapOption::uint(number : Int, value : Int) -> CoapOption {
+  let v = value & 0xFFFFFFFF
+  let arr : Array[Byte] = []
+  if v >= 0x1000000 {
+    arr.push(int_byte(v >> 24))
+    arr.push(int_byte(v >> 16))
+    arr.push(int_byte(v >> 8))
+    arr.push(int_byte(v))
+  } else if v >= 0x10000 {
+    arr.push(int_byte(v >> 16))
+    arr.push(int_byte(v >> 8))
+    arr.push(int_byte(v))
+  } else if v >= 0x100 {
+    arr.push(int_byte(v >> 8))
+    arr.push(int_byte(v))
+  } else if v >= 1 {
+    arr.push(int_byte(v))
+  }
+  { number: number, value: Bytes::from_array(arr) }
+}
+
+///|
+pub fn CoapOption::number(self : CoapOption) -> Int {
+  self.number
+}
+
+///|
+pub fn CoapOption::value(self : CoapOption) -> Bytes {
+  self.value
+}
+
+///|
+/// Big-endian unsigned value.  `None` when the value is longer than four
+/// bytes, which RFC 7252 forbids for every option defined today.
+pub fn CoapOption::uint_value(self : CoapOption) -> Int? {
+  let n = self.value.length().to_int()
+  if n > 4 {
+    return None
+  }
+  let mut v = 0
+  for i in 0..<n {
+    v = (v << 8) | byte_int(self.value[i])
+  }
+  Some(v)
+}
+
+///|
+/// UTF-8 text value, used by Uri-Path, Uri-Host and friends.
+pub fn CoapOption::text_value(self : CoapOption) -> String {
+  bytes_text(self.value)
+}
+
+///|
+pub fn CoapOption::is_empty(self : CoapOption) -> Bool {
+  self.value.length() == 0
+}
+
+///|
+/// Options as they appear after decoding, together with the offset at which
+/// the payload begins (or the buffer length when there is no payload).
+pub struct OptionList {
+  options : Array[CoapOption]
+  payload_start : Int
+}
+
+///|
+/// Decode the option sequence starting at `start`.
+///
+/// The loop mirrors RFC 7252 section 3.1: each option begins with a byte that
+/// packs a 4-bit delta and a 4-bit length.  The values 13 and 14 escape to a
+/// one- or two-byte extension; 15 means "payload marker" in the delta position
+/// and is reserved in the length position.
+pub fn scan_options(data : Bytes, start : Int) -> Result[OptionList, DecodeError] {
+  let n = data.length().to_int()
+  let options : Array[CoapOption] = []
+  let mut i = start
+  let mut last = 0
+  while i < n {
+    let head = byte_int(data[i])
+    if head == 0xFF {
+      if i + 1 >= n {
+        return Err(EmptyPayload(i))
+      }
+      return Ok({ options: options, payload_start: i + 1 })
+    }
+    let head_offset = i
+    let mut delta = head >> 4
+    let mut len = head & 0xF
+    i = i + 1
+    if delta == 13 {
+      if i >= n {
+        return Err(Truncated(i))
+      }
+      delta = 13 + byte_int(data[i])
+      i = i + 1
+    } else if delta == 14 {
+      if i + 1 >= n {
+        return Err(Truncated(i))
+      }
+      delta = 269 + ((byte_int(data[i]) << 8) | byte_int(data[i + 1]))
+      i = i + 2
+    } else if delta == 15 {
+      return Err(ReservedNibble(head_offset))
+    }
+    if len == 13 {
+      if i >= n {
+        return Err(Truncated(i))
+      }
+      len = 13 + byte_int(data[i])
+      i = i + 1
+    } else if len == 14 {
+      if i + 1 >= n {
+        return Err(Truncated(i))
+      }
+      len = 269 + ((byte_int(data[i]) << 8) | byte_int(data[i + 1]))
+      i = i + 2
+    } else if len == 15 {
+      return Err(ReservedNibble(head_offset))
+    }
+    if i + len > n {
+      return Err(Truncated(i))
+    }
+    options.push({ number: last + delta, value: slice_bytes(data, i, i + len) })
+    i = i + len
+    last = last + delta
+  }
+  Ok({ options: options, payload_start: n })
+}
+
+///|
+/// Split a value into the wire nibble plus the number of extension bytes and
+/// the extension value, following the same table as the decoder.
+fn split_nibble(v : Int) -> (Int, Int, Int) {
+  if v < 13 {
+    (v, 0, 0)
+  } else if v < 269 {
+    (13, 1, v - 13)
+  } else {
+    (14, 2, v - 269)
+  }
+}
+
+///|
+/// Append the encoding of `opt` to `out`, given the previously emitted option
+/// number `last` (deltas are relative to it).
+pub fn encode_option(out : Array[Byte], last : Int, opt : CoapOption) -> Unit {
+  let (delta_nibble, delta_ext_len, delta_ext) = split_nibble(opt.number - last)
+  let (len_nibble, len_ext_len, len_ext) = split_nibble(opt.value.length().to_int())
+  out.push(int_byte((delta_nibble << 4) | len_nibble))
+  if delta_ext_len == 1 {
+    out.push(int_byte(delta_ext))
+  } else if delta_ext_len == 2 {
+    out.push(int_byte(delta_ext >> 8))
+    out.push(int_byte(delta_ext))
+  }
+  if len_ext_len == 1 {
+    out.push(int_byte(len_ext))
+  } else if len_ext_len == 2 {
+    out.push(int_byte(len_ext >> 8))
+    out.push(int_byte(len_ext))
+  }
+  for i in 0..<opt.value.length().to_int() {
+    out.push(opt.value[i])
+  }
+}
+
+///|
+/// Stable sort by option number.  RFC 7252 requires ascending order on the
+/// wire; keeping equal numbers in insertion order preserves the repetition
+/// order of Uri-Path and Uri-Query segments.
+pub fn sort_options(options : Array[CoapOption]) -> Array[CoapOption] {
+  let order : Array[Int] = []
+  let n = options.length().to_int()
+  for i in 0..<n {
+    order.push(i)
+  }
+  for i in 1..<n {
+    let current = order[i]
+    let key = options[current].number
+    let mut j = i - 1
+    while j >= 0 && options[order[j]].number > key {
+      order[j + 1] = order[j]
+      j = j - 1
+    }
+    order[j + 1] = current
+  }
+  let sorted : Array[CoapOption] = []
+  for k in order {
+    sorted.push(options[k])
+  }
+  sorted
+}
+
+///|
+/// Join the text values of every option with the given number using
+/// `separator`, e.g. the segments of Uri-Path into `/a/b`.
+pub fn join_option_text(options : Array[CoapOption], number : Int, separator : String) -> String {
+  let buf = @buffer.Buffer(capacity=64)
+  let mut first = true
+  for opt in options {
+    if opt.number == number {
+      if !first {
+        buf.write_utf8(separator)
+      }
+      buf.write_utf8(bytes_text(opt.value))
+      first = false
+    }
+  }
+  bytes_text(buf.to_bytes())
+}

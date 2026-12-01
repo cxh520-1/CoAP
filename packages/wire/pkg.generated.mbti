@@ -1,0 +1,238 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cxh520-1/coap/packages/wire"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub const CT_CBOR : Int32 = 60
+
+pub const CT_EXI : Int32 = 47
+
+pub const CT_JSON : Int32 = 50
+
+pub const CT_LINK_FORMAT : Int32 = 40
+
+pub const CT_OCTET_STREAM : Int32 = 42
+
+pub const CT_TEXT_PLAIN : Int32 = 0
+
+pub const CT_XML : Int32 = 41
+
+pub const OPT_ACCEPT : Int32 = 17
+
+pub const OPT_BLOCK1 : Int32 = 27
+
+pub const OPT_BLOCK2 : Int32 = 23
+
+pub const OPT_CONTENT_FORMAT : Int32 = 12
+
+pub const OPT_ECHO : Int32 = 252
+
+pub const OPT_ETAG : Int32 = 4
+
+pub const OPT_HOP_LIMIT : Int32 = 16
+
+pub const OPT_IF_MATCH : Int32 = 1
+
+pub const OPT_IF_NONE_MATCH : Int32 = 5
+
+pub const OPT_LOCATION_PATH : Int32 = 8
+
+pub const OPT_LOCATION_QUERY : Int32 = 20
+
+pub const OPT_MAX_AGE : Int32 = 14
+
+pub const OPT_NO_RESPONSE : Int32 = 258
+
+pub const OPT_OBSERVE : Int32 = 6
+
+pub const OPT_OSCORE : Int32 = 9
+
+pub const OPT_PROXY_SCHEME : Int32 = 39
+
+pub const OPT_PROXY_URI : Int32 = 35
+
+pub const OPT_SIZE1 : Int32 = 60
+
+pub const OPT_SIZE2 : Int32 = 28
+
+pub const OPT_URI_HOST : Int32 = 3
+
+pub const OPT_URI_PATH : Int32 = 11
+
+pub const OPT_URI_PORT : Int32 = 7
+
+pub const OPT_URI_QUERY : Int32 = 15
+
+pub fn byte_int(Byte) -> Int32
+
+pub fn bytes_equal(Bytes, Bytes) -> Bool
+
+pub fn bytes_text(Bytes) -> String
+
+pub fn concat_bytes(Bytes, Bytes) -> Bytes
+
+pub fn encode_option(Array[Byte], Int32, CoapOption) -> Unit
+
+pub fn hex_decode(String) -> Result[Bytes, String]
+
+pub fn hex_encode(Bytes) -> String
+
+pub fn int_byte(Int32) -> Byte
+
+pub fn join_option_text(Array[CoapOption], Int32, String) -> String
+
+pub fn scan_options(Bytes, Int32) -> Result[OptionList, DecodeError]
+
+pub fn slice_bytes(Bytes, Int32, Int32) -> Bytes
+
+pub fn sort_options(Array[CoapOption]) -> Array[CoapOption]
+
+// Errors
+
+// Types and methods
+pub struct CoapOption {
+  number : Int32
+  value : Bytes
+}
+pub fn CoapOption::flag(Int32) -> Self
+pub fn CoapOption::is_empty(Self) -> Bool
+pub fn CoapOption::new(Int32, Bytes) -> Self
+pub fn CoapOption::number(Self) -> Int32
+pub fn CoapOption::text(Int32, String) -> Self
+pub fn CoapOption::text_value(Self) -> String
+pub fn CoapOption::uint(Int32, Int32) -> Self
+pub fn CoapOption::uint_value(Self) -> Int32?
+pub fn CoapOption::value(Self) -> Bytes
+
+#derive(Eq, @debug.Debug)
+pub struct Code {
+  bits : Int32
+}
+pub fn Code::abort() -> Self
+pub fn Code::bad_gateway() -> Self
+pub fn Code::bad_option() -> Self
+pub fn Code::bad_request() -> Self
+pub fn Code::bits(Self) -> Int32
+pub fn Code::changed() -> Self
+pub fn Code::class_(Self) -> Int32
+pub fn Code::conflict() -> Self
+pub fn Code::content() -> Self
+pub fn Code::continue_() -> Self
+pub fn Code::created() -> Self
+pub fn Code::csm() -> Self
+pub fn Code::delete() -> Self
+pub fn Code::deleted() -> Self
+pub fn Code::detail(Self) -> Int32
+pub fn Code::empty_message() -> Self
+pub fn Code::fetch() -> Self
+pub fn Code::forbidden() -> Self
+pub fn Code::from_parts(Int32, Int32) -> Self
+pub fn Code::gateway_timeout() -> Self
+pub fn Code::get() -> Self
+pub fn Code::internal_server_error() -> Self
+pub fn Code::ipatch() -> Self
+pub fn Code::is_client_error(Self) -> Bool
+pub fn Code::is_empty(Self) -> Bool
+pub fn Code::is_request(Self) -> Bool
+pub fn Code::is_response(Self) -> Bool
+pub fn Code::is_server_error(Self) -> Bool
+pub fn Code::is_signaling(Self) -> Bool
+pub fn Code::is_success(Self) -> Bool
+pub fn Code::method_not_allowed() -> Self
+pub fn Code::new(Int32) -> Self
+pub fn Code::not_acceptable() -> Self
+pub fn Code::not_found() -> Self
+pub fn Code::not_implemented() -> Self
+pub fn Code::patch() -> Self
+pub fn Code::ping() -> Self
+pub fn Code::pong() -> Self
+pub fn Code::post() -> Self
+pub fn Code::precondition_failed() -> Self
+pub fn Code::proxying_not_supported() -> Self
+pub fn Code::put() -> Self
+pub fn Code::reason(Self) -> String
+pub fn Code::release() -> Self
+pub fn Code::request_entity_incomplete() -> Self
+pub fn Code::request_entity_too_large() -> Self
+pub fn Code::service_unavailable() -> Self
+pub fn Code::to_dotted(Self) -> String
+pub fn Code::unauthorized() -> Self
+pub fn Code::unsupported_content_format() -> Self
+pub fn Code::valid() -> Self
+pub impl Show for Code
+
+pub enum DecodeError {
+  Truncated(Int32)
+  BadVersion(Int32)
+  BadTokenLength(Int32)
+  ReservedNibble(Int32)
+  EmptyMessageWithBody
+  EmptyPayload(Int32)
+}
+pub impl Show for DecodeError
+
+pub enum EncodeError {
+  TokenTooLong(Int32)
+  MessageIdOutOfRange(Int32)
+  PayloadOnEmptyMessage
+}
+pub impl Show for EncodeError
+
+pub struct Message {
+  version : Int32
+  typ : MsgType
+  code : Code
+  message_id : Int32
+  token : Bytes
+  options : Array[CoapOption]
+  payload : Bytes
+}
+pub fn Message::add_option(Self, CoapOption) -> Self
+pub fn Message::add_options(Self, Array[CoapOption]) -> Self
+pub fn Message::code(Self) -> Code
+pub fn Message::content_format(Self) -> Int32?
+pub fn Message::decode(Bytes) -> Result[Self, DecodeError]
+pub fn Message::encode(Self) -> Result[Bytes, EncodeError]
+pub fn Message::has_option(Self, Int32) -> Bool
+pub fn Message::message_id(Self) -> Int32
+pub fn Message::new(MsgType, Code, Int32, Bytes) -> Self
+pub fn Message::option(Self, Int32) -> CoapOption?
+pub fn Message::options(Self) -> Array[CoapOption]
+pub fn Message::options_of(Self, Int32) -> Array[CoapOption]
+pub fn Message::payload(Self) -> Bytes
+pub fn Message::set_uri_path(Self, String) -> Self
+pub fn Message::set_uri_query(Self, String) -> Self
+pub fn Message::to_line(Self) -> String
+pub fn Message::token(Self) -> Bytes
+pub fn Message::typ(Self) -> MsgType
+pub fn Message::uint_option(Self, Int32) -> Int32?
+pub fn Message::uri_path(Self) -> String
+pub fn Message::uri_query(Self) -> String
+pub fn Message::with_code(Self, Code) -> Self
+pub fn Message::with_message_id(Self, Int32) -> Self
+pub fn Message::with_payload(Self, Bytes) -> Self
+pub fn Message::with_payload_text(Self, String) -> Self
+pub fn Message::with_type(Self, MsgType) -> Self
+
+#derive(Eq, @debug.Debug)
+pub enum MsgType {
+  Con
+  Non
+  Ack
+  Rst
+}
+pub fn MsgType::bits(Self) -> Int32
+pub fn MsgType::from_bits(Int32) -> Self
+pub impl Show for MsgType
+
+pub struct OptionList {
+  options : Array[CoapOption]
+  payload_start : Int32
+}
+
+// Type aliases
+
+// Traits

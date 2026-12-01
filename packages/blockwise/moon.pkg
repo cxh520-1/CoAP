@@ -1,0 +1,7 @@
+import {
+  "cxh520-1/coap/packages/wire",
+}
+
+import {
+  "moonbitlang/core/encoding/utf8",
+} for "wbtest"

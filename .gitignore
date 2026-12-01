@@ -1,0 +1,16 @@
+# Build output
+/_build/
+/target/
+/build/
+*.wasm
+*.wat
+
+# MoonBit package cache
+.mooncakes/
+.moon-lock
+
+# Editor and OS noise
+.DS_Store
+.idea/
+.vscode/
+*.swp
