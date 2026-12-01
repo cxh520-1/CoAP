@@ -1,0 +1,265 @@
+///|
+/// A request as seen by a resource handler.  It carries the decoded message
+/// plus the two pieces of context that handlers always need: the request path
+/// and the identity of the peer (used for subscriptions and upload state).
+pub struct Request {
+  message : @wire.Message
+  path : String
+  remote : String
+}
+
+///|
+pub fn Request::new(message : @wire.Message, path : String, remote : String) -> Request {
+  { message: message, path: path, remote: remote }
+}
+
+///|
+pub fn Request::message(self : Request) -> @wire.Message {
+  self.message
+}
+
+///|
+/// The request method, e.g. `Code::get()`.
+pub fn Request::code(self : Request) -> @wire.Code {
+  self.message.code()
+}
+
+///|
+pub fn Request::path(self : Request) -> String {
+  self.path
+}
+
+///|
+pub fn Request::remote(self : Request) -> String {
+  self.remote
+}
+
+///|
+pub fn Request::payload(self : Request) -> Bytes {
+  self.message.payload()
+}
+
+///|
+pub fn Request::payload_text(self : Request) -> String {
+  @utf8.decode_lossy(self.message.payload()[:])
+}
+
+///|
+/// Raw query string, e.g. `unit=celsius&fresh=1`.
+pub fn Request::query(self : Request) -> String {
+  self.message.uri_query()
+}
+
+///|
+/// One query parameter, or `None` when it is absent.
+pub fn Request::query_param(self : Request, name : String) -> String? {
+  for part in self.message.uri_query().split("&") {
+    let text = part.to_owned()
+    match text.split("=").collect() {
+      [key, value] =>
+        if key.to_owned() == name {
+          return Some(value.to_owned())
+        }
+      [key] =>
+        if key.to_owned() == name {
+          return Some("")
+        }
+      _ => ()
+    }
+  }
+  None
+}
+
+///|
+/// A response produced by a handler.  Handlers build one and the server turns
+/// it into a message, adding the token, message id, block options and Observe
+/// sequence as needed.
+pub struct Response {
+  code : @wire.Code
+  options : Array[@wire.CoapOption]
+  payload : Bytes
+}
+
+///|
+pub fn Response::new(code : @wire.Code) -> Response {
+  { code: code, options: [], payload: Bytes::from_array([]) }
+}
+
+///|
+/// `2.05 Content` with a text/plain body.
+pub fn Response::text(text : String) -> Response {
+  Response::new(@wire.Code::content())
+    .with_payload(@utf8.encode(text))
+    .with_option(@wire.CoapOption::uint(@wire.OPT_CONTENT_FORMAT, @wire.CT_TEXT_PLAIN))
+}
+
+///|
+/// `2.05 Content` with an explicit content format.
+pub fn Response::content(content_format : Int, payload : Bytes) -> Response {
+  Response::new(@wire.Code::content())
+    .with_payload(payload)
+    .with_option(@wire.CoapOption::uint(@wire.OPT_CONTENT_FORMAT, content_format))
+}
+
+///|
+/// An error response with a short diagnostic body, which is what makes the
+/// demo transcript readable without a Wireshark capture.
+pub fn Response::error(code : @wire.Code, detail : String) -> Response {
+  Response::new(code)
+    .with_payload(@utf8.encode(detail))
+    .with_option(@wire.CoapOption::uint(@wire.OPT_CONTENT_FORMAT, @wire.CT_TEXT_PLAIN))
+}
+
+///|
+pub fn Response::code(self : Response) -> @wire.Code {
+  self.code
+}
+
+///|
+pub fn Response::payload(self : Response) -> Bytes {
+  self.payload
+}
+
+///|
+pub fn Response::options(self : Response) -> Array[@wire.CoapOption] {
+  self.options
+}
+
+///|
+pub fn Response::with_payload(self : Response, payload : Bytes) -> Response {
+  { code: self.code, options: self.options, payload: payload }
+}
+
+///|
+pub fn Response::with_option(self : Response, opt : @wire.CoapOption) -> Response {
+  let options = self.options.copy()
+  options.push(opt)
+  { code: self.code, options: options, payload: self.payload }
+}
+
+///|
+pub fn Response::with_code(self : Response, code : @wire.Code) -> Response {
+  { code: code, options: self.options, payload: self.payload }
+}
+
+///|
+/// A resource in the server tree: one path, one handler, plus the metadata
+/// that RFC 6690 discovery needs.
+pub struct Resource {
+  path : String
+  title : String
+  resource_type : String
+  interfaces : String
+  observable : Bool
+  handler : (Request) -> Response
+}
+
+///|
+pub fn Resource::new(path : String, handler : (Request) -> Response) -> Resource {
+  {
+    path: path,
+    title: "",
+    resource_type: "",
+    interfaces: "",
+    observable: false,
+    handler: handler,
+  }
+}
+
+///|
+pub fn Resource::with_title(self : Resource, title : String) -> Resource {
+  {
+    path: self.path,
+    title: title,
+    resource_type: self.resource_type,
+    interfaces: self.interfaces,
+    observable: self.observable,
+    handler: self.handler,
+  }
+}
+
+///|
+pub fn Resource::with_type(self : Resource, resource_type : String) -> Resource {
+  {
+    path: self.path,
+    title: self.title,
+    resource_type: resource_type,
+    interfaces: self.interfaces,
+    observable: self.observable,
+    handler: self.handler,
+  }
+}
+
+///|
+pub fn Resource::with_interface(self : Resource, interfaces : String) -> Resource {
+  {
+    path: self.path,
+    title: self.title,
+    resource_type: self.resource_type,
+    interfaces: interfaces,
+    observable: self.observable,
+    handler: self.handler,
+  }
+}
+
+///|
+pub fn Resource::with_observable(self : Resource, observable : Bool) -> Resource {
+  {
+    path: self.path,
+    title: self.title,
+    resource_type: self.resource_type,
+    interfaces: self.interfaces,
+    observable: observable,
+    handler: self.handler,
+  }
+}
+
+///|
+pub fn Resource::path(self : Resource) -> String {
+  self.path
+}
+
+///|
+pub fn Resource::title(self : Resource) -> String {
+  self.title
+}
+
+///|
+pub fn Resource::resource_type(self : Resource) -> String {
+  self.resource_type
+}
+
+///|
+pub fn Resource::interfaces(self : Resource) -> String {
+  self.interfaces
+}
+
+///|
+pub fn Resource::observable(self : Resource) -> Bool {
+  self.observable
+}
+
+///|
+pub fn Resource::handle(self : Resource, request : Request) -> Response {
+  (self.handler)(request)
+}
+
+///|
+/// One CoRE Link Format entry, e.g. `</sensors/temp>;rt="temperature";obs`.
+pub fn Resource::to_link(self : Resource) -> String {
+  let buf = @buffer.Buffer(capacity=64)
+  buf.write_utf8("<\{self.path}>")
+  if self.resource_type.length() > 0 {
+    buf.write_utf8(";rt=\"\{self.resource_type}\"")
+  }
+  if self.interfaces.length() > 0 {
+    buf.write_utf8(";if=\"\{self.interfaces}\"")
+  }
+  if self.title.length() > 0 {
+    buf.write_utf8(";title=\"\{self.title}\"")
+  }
+  if self.observable {
+    buf.write_utf8(";obs")
+  }
+  @utf8.decode_lossy(buf.to_bytes()[:])
+}

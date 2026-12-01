@@ -3,6 +3,7 @@ package "cxh520-1/coap/packages/observe"
 
 import {
   "cxh520-1/coap/packages/wire",
+  "moonbitlang/core/debug",
 }
 
 // Values
@@ -23,6 +24,7 @@ pub fn request_action(@wire.Message) -> ObserveAction
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub(all) enum ObserveAction {
   NotObserved
   Register

@@ -1,0 +1,90 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cxh520-1/coap/packages/server"
+
+import {
+  "cxh520-1/coap/packages/observe",
+  "cxh520-1/coap/packages/wire",
+}
+
+// Values
+pub fn unknown_critical_option(@wire.Message) -> Int32?
+
+// Errors
+
+// Types and methods
+type PendingUpload
+
+pub struct Request {
+  message : @wire.Message
+  path : String
+  remote : String
+}
+pub fn Request::code(Self) -> @wire.Code
+pub fn Request::message(Self) -> @wire.Message
+pub fn Request::new(@wire.Message, String, String) -> Self
+pub fn Request::path(Self) -> String
+pub fn Request::payload(Self) -> Bytes
+pub fn Request::payload_text(Self) -> String
+pub fn Request::query(Self) -> String
+pub fn Request::query_param(Self, String) -> String?
+pub fn Request::remote(Self) -> String
+
+pub struct Resource {
+  path : String
+  title : String
+  resource_type : String
+  interfaces : String
+  observable : Bool
+  handler : (Request) -> Response
+}
+pub fn Resource::handle(Self, Request) -> Response
+pub fn Resource::interfaces(Self) -> String
+pub fn Resource::new(String, (Request) -> Response) -> Self
+pub fn Resource::observable(Self) -> Bool
+pub fn Resource::path(Self) -> String
+pub fn Resource::resource_type(Self) -> String
+pub fn Resource::title(Self) -> String
+pub fn Resource::to_link(Self) -> String
+pub fn Resource::with_interface(Self, String) -> Self
+pub fn Resource::with_observable(Self, Bool) -> Self
+pub fn Resource::with_title(Self, String) -> Self
+pub fn Resource::with_type(Self, String) -> Self
+
+pub struct Response {
+  code : @wire.Code
+  options : Array[@wire.CoapOption]
+  payload : Bytes
+}
+pub fn Response::code(Self) -> @wire.Code
+pub fn Response::content(Int32, Bytes) -> Self
+pub fn Response::error(@wire.Code, String) -> Self
+pub fn Response::new(@wire.Code) -> Self
+pub fn Response::options(Self) -> Array[@wire.CoapOption]
+pub fn Response::payload(Self) -> Bytes
+pub fn Response::text(String) -> Self
+pub fn Response::with_code(Self, @wire.Code) -> Self
+pub fn Response::with_option(Self, @wire.CoapOption) -> Self
+pub fn Response::with_payload(Self, Bytes) -> Self
+
+pub struct Server {
+  mut resources : Array[Resource]
+  registry : @observe.Registry
+  max_body : Int32
+  preferred_szx : Int32
+  mut uploads : Array[PendingUpload]
+}
+pub fn Server::add(Self, Resource) -> Unit
+pub fn Server::handle(Self, String, @wire.Message) -> @wire.Message?
+pub fn Server::handle_wire(Self, String, Bytes) -> Result[Bytes?, @wire.DecodeError]
+pub fn Server::link_format(Self) -> String
+pub fn Server::new() -> Self
+pub fn Server::notifications(Self, String, @wire.Code, Bytes, Int32, () -> Int32) -> Array[@wire.Message]
+pub fn Server::observer_count(Self, String) -> Int32
+pub fn Server::resource(Self, String) -> Resource?
+pub fn Server::resources(Self) -> Array[Resource]
+pub fn Server::with_max_body(Self, Int32) -> Self
+pub fn Server::with_preferred_szx(Self, Int32) -> Self
+
+// Type aliases
+
+// Traits
