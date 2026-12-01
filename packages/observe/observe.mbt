@@ -179,6 +179,29 @@ pub fn Registry::unsubscribe(
 }
 
 ///|
+/// Remove every subscription of one peer that uses `token`, regardless of the
+/// resource.  RFC 7641 section 3.6 uses exactly this rule when a notification
+/// is answered with a Reset: the token identifies the subscription, and the
+/// server must forget it without knowing which path it belonged to.
+pub fn Registry::unsubscribe_token(
+  self : Registry,
+  remote : String,
+  token : Bytes,
+) -> Int32 {
+  let kept : Array[Subscription] = []
+  let mut removed = 0
+  for item in self.items {
+    if item.remote == remote && item.token == token {
+      removed = removed + 1
+    } else {
+      kept.push(item)
+    }
+  }
+  self.items = kept
+  removed
+}
+
+///|
 /// Drop every observer of a resource, e.g. when the resource is deleted.
 pub fn Registry::drop_path(self : Registry, path : String) -> Int32 {
   let kept : Array[Subscription] = []

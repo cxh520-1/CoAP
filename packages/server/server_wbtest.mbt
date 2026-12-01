@@ -283,3 +283,295 @@ test "wire roundtrip through the server preserves the request identity" {
   assert_eq(decoded.message_id(), 0x1001)
   assert_eq(@wire.hex_encode(decoded.token()), "1122")
 }
+
+///|
+test "a retransmitted CON is answered from the cache and runs the handler once" {
+  let server = Server::new()
+  let mut calls = 0
+  server.add(
+    Resource::new("/counter", fn(_req) {
+      calls = calls + 1
+      Response::text("call \{calls}")
+    }),
+  )
+  let request = @wire.Message::new(
+      @wire.Con,
+      @wire.Code::put(),
+      0x7001,
+      b"\x77",
+    )
+    .set_uri_path("/counter")
+    .with_payload(@utf8.encode("a"))
+  let first = server.handle("peer:9", request).unwrap()
+  // The same datagram again: RFC 7252 section 4.5 wants the same answer and no
+  // second execution of the handler.
+  let second = server.handle("peer:9", request).unwrap()
+  assert_eq(calls, 1)
+  assert_eq(
+    @wire.hex_encode(first.encode().unwrap()),
+    @wire.hex_encode(second.encode().unwrap()),
+  )
+  // A different message id is a new exchange, even with the same bytes.
+  let fresh = request.with_message_id(0x7002)
+  let _ = server.handle("peer:9", fresh).unwrap()
+  assert_eq(calls, 2)
+}
+
+///|
+test "a GET carries a four byte ETag derived from the representation" {
+  let server = demo_server()
+  let reply = server.handle("peer:1", get_request("/sensors/temp")).unwrap()
+  let tag = reply.option(@wire.OPT_ETAG).unwrap()
+  assert_eq(tag.value().length().to_int(), 4)
+  // SHA-256("21.5 C") truncated to four bytes, kept as a regression vector.
+  assert_eq(
+    @wire.hex_encode(tag.value()),
+    @wire.hex_encode(b"\x58\x87\xCF\x3F"),
+  )
+}
+
+///|
+test "a GET whose ETag matches is answered 2.03 Valid without a payload" {
+  let server = demo_server()
+  let request = get_request("/sensors/temp").add_option(
+    @wire.CoapOption::new(@wire.OPT_ETAG, b"\x58\x87\xCF\x3F"),
+  )
+  let reply = server.handle("peer:1", request).unwrap()
+  assert_eq(reply.code().to_dotted(), "2.03")
+  assert_eq(reply.payload().length().to_int(), 0)
+  assert_eq(
+    @wire.hex_encode(reply.option(@wire.OPT_ETAG).unwrap().value()),
+    @wire.hex_encode(b"\x58\x87\xCF\x3F"),
+  )
+}
+
+///|
+test "a stale ETag still gets the full representation" {
+  let server = demo_server()
+  let request = get_request("/sensors/temp").add_option(
+    @wire.CoapOption::new(@wire.OPT_ETAG, b"\x00\x00\x00\x00"),
+  )
+  let reply = server.handle("peer:1", request).unwrap()
+  assert_eq(reply.code().to_dotted(), "2.05")
+  assert_eq(@utf8.decode_lossy(reply.payload()[:]), "21.5 C")
+}
+
+///|
+test "If-Match with a stale tag is a 4.12 and the handler never runs" {
+  let server = Server::new()
+  let mut writes = 0
+  server.add(
+    Resource::new("/config", fn(req) {
+      // Only writes are counted: the precondition probe is a GET.
+      if req.code().bits() == @wire.Code::put().bits() {
+        writes = writes + 1
+      }
+      Response::text("ok")
+    }),
+  )
+  let stale = @wire.Message::new(@wire.Con, @wire.Code::put(), 0x7201, b"\x21")
+    .set_uri_path("/config")
+    .add_option(@wire.CoapOption::new(@wire.OPT_IF_MATCH, b"\x00\x00\x00\x00"))
+    .with_payload(@utf8.encode("v2"))
+  let rejected = server.handle("peer:1", stale).unwrap()
+  assert_eq(rejected.code().to_dotted(), "4.12")
+  assert_eq(writes, 0)
+  // The matching tag, taken from a GET, lets the write through.
+  let get = server.handle("peer:1", get_request("/config")).unwrap()
+  let tag = get.option(@wire.OPT_ETAG).unwrap().value()
+  let accepted = @wire.Message::new(
+      @wire.Con,
+      @wire.Code::put(),
+      0x7202,
+      b"\x22",
+    )
+    .set_uri_path("/config")
+    .add_option(@wire.CoapOption::new(@wire.OPT_IF_MATCH, tag))
+    .with_payload(@utf8.encode("v2"))
+  let reply = server.handle("peer:1", accepted).unwrap()
+  assert_eq(reply.code().to_dotted(), "2.05")
+  assert_eq(writes, 1)
+}
+
+///|
+test "If-None-Match fails because the resource tree is static" {
+  let server = demo_server()
+  let request = @wire.Message::new(
+      @wire.Con,
+      @wire.Code::put(),
+      0x7301,
+      b"\x23",
+    )
+    .set_uri_path("/upload")
+    .add_option(@wire.CoapOption::flag(@wire.OPT_IF_NONE_MATCH))
+    .with_payload(@utf8.encode("x"))
+  let reply = server.handle("peer:1", request).unwrap()
+  assert_eq(reply.code().to_dotted(), "4.12")
+  assert_true(@utf8.decode_lossy(reply.payload()[:]).contains("already exists"))
+}
+
+///|
+test "a Size1 above the limit is a 4.13 with the accepted size" {
+  let server = demo_server().with_max_body(1024)
+  let request = @wire.Message::new(
+      @wire.Con,
+      @wire.Code::put(),
+      0x8101,
+      b"\x55",
+    )
+    .set_uri_path("/upload")
+    .add_option(@wire.CoapOption::uint(@wire.OPT_SIZE1, 4096))
+    .with_payload(blob(256))
+  let reply = server.handle("peer:1", request).unwrap()
+  assert_eq(reply.code().to_dotted(), "4.13")
+  assert_eq(reply.uint_option(@wire.OPT_SIZE1), Some(1024))
+}
+
+///|
+test "a reset cancels the subscription that owns the token" {
+  let server = demo_server()
+  let register = get_request("/sensors/temp").add_option(
+    @wire.CoapOption::uint(@wire.OPT_OBSERVE, 0),
+  )
+  let _ = server.handle("peer:1", register).unwrap()
+  assert_eq(server.observer_count("/sensors/temp"), 1)
+  // RFC 7641 section 3.6: the Reset echoes the token of the notification.
+  let rst = @wire.Message::new(
+    @wire.Rst,
+    @wire.Code::empty_message(),
+    0x9001,
+    b"\x11\x22",
+  )
+  assert_true(server.handle("peer:1", rst) is None)
+  assert_eq(server.observer_count("/sensors/temp"), 0)
+}
+
+///|
+test "discovery filters on rt, href prefix and ct, and ignores unknown keys" {
+  let server = Server::new()
+  server.add(
+    Resource::new("/sensors/temp", fn(_r) { Response::text("21.5 C") })
+    .with_type("temperature-c")
+    .with_content_format(@wire.CT_TEXT_PLAIN),
+  )
+  server.add(
+    Resource::new("/sensors/rh", fn(_r) { Response::text("40 %") })
+    .with_type("humidity")
+    .with_content_format(@wire.CT_TEXT_PLAIN),
+  )
+  server.add(
+    Resource::new("/actuator/led", fn(_r) { Response::text("off") })
+    .with_type("light")
+    .with_content_format(@wire.CT_JSON),
+  )
+  let temp_only = server
+    .handle(
+      "peer:1",
+      get_request("/.well-known/core").set_uri_query("rt=temperature-c"),
+    )
+    .unwrap()
+  let body = @utf8.decode_lossy(temp_only.payload()[:])
+  assert_true(body.contains("</sensors/temp>"))
+  assert_true(!body.contains("</sensors/rh>"))
+  // `href` is a prefix match and the trailing star is what makes it one.
+  let sensors = server
+    .handle(
+      "peer:1",
+      get_request("/.well-known/core").set_uri_query("href=/sensors*"),
+    )
+    .unwrap()
+  let prefix_body = @utf8.decode_lossy(sensors.payload()[:])
+  assert_true(prefix_body.contains("</sensors/temp>"))
+  assert_true(prefix_body.contains("</sensors/rh>"))
+  assert_true(!prefix_body.contains("</actuator/led>"))
+  let json = server
+    .handle("peer:1", get_request("/.well-known/core").set_uri_query("ct=50"))
+    .unwrap()
+  let json_body = @utf8.decode_lossy(json.payload()[:])
+  assert_true(json_body.contains("</actuator/led>"))
+  assert_true(!json_body.contains("</sensors/temp>"))
+  // An attribute this server does not know narrows nothing.
+  let unknown = server
+    .handle("peer:1", get_request("/.well-known/core").set_uri_query("foo=bar"))
+    .unwrap()
+  let unknown_body = @utf8.decode_lossy(unknown.payload()[:])
+  assert_true(unknown_body.contains("</sensors/temp>"))
+  assert_true(unknown_body.contains("</actuator/led>"))
+}
+
+///|
+test "link format advertises the declared content format" {
+  let server = Server::new()
+  server.add(
+    Resource::new("/sensors/temp", fn(_r) { Response::text("21.5 C") })
+    .with_type("temperature-c")
+    .with_content_format(@wire.CT_TEXT_PLAIN),
+  )
+  let reply = server.handle("peer:1", get_request("/.well-known/core")).unwrap()
+  let body = @utf8.decode_lossy(reply.payload()[:])
+  assert_eq(body, "</sensors/temp>;rt=\"temperature-c\";ct=0")
+}
+
+///|
+test "the exchange quoted in the proposal is the exchange the code produces" {
+  let server = demo_server()
+  let request = @wire.Message::new(
+    @wire.Con,
+    @wire.Code::get(),
+    0x0007,
+    b"\x00\x00\x00\x07",
+  ).set_uri_path("/sensors/temp")
+  assert_eq(
+    @wire.hex_encode(request.encode().unwrap()),
+    "4401000700000007b773656e736f72730474656d70",
+  )
+  let reply = server.handle("peer:1", request).unwrap()
+  // ETag (4 bytes, SHA-256 truncated), Content-Format 0, then the payload.
+  assert_eq(
+    @wire.hex_encode(reply.encode().unwrap()),
+    "6445000700000007445887cf3f80ff32312e352043",
+  )
+}
+
+///|
+test "a notification carries the content format the resource declared" {
+  let server = Server::new()
+  server.add(
+    Resource::new("/sensors/temp", fn(_r) { Response::text("21.5 C") })
+    .with_type("temperature-c")
+    .with_content_format(@wire.CT_TEXT_PLAIN)
+    .with_observable(true),
+  )
+  let register = get_request("/sensors/temp").add_option(
+    @wire.CoapOption::uint(@wire.OPT_OBSERVE, 0),
+  )
+  let _ = server.handle("peer:1", register).unwrap()
+  let notes = server.notifications(
+    "/sensors/temp",
+    @wire.Code::content(),
+    @utf8.encode("22.5 C"),
+    10,
+    fn() { 0x7001 },
+  )
+  assert_eq(notes.length().to_int(), 1)
+  assert_eq(notes[0].content_format(), Some(@wire.CT_TEXT_PLAIN))
+  assert_eq(notes[0].uint_option(@wire.OPT_OBSERVE), Some(1))
+  assert_eq(@utf8.decode_lossy(notes[0].payload()[:]), "22.5 C")
+}
+
+///|
+test "the discovery document can be validated with its own ETag" {
+  let server = demo_server()
+  let first = server.handle("peer:1", get_request("/.well-known/core")).unwrap()
+  let tag = first.option(@wire.OPT_ETAG).unwrap()
+  let second = server
+    .handle(
+      "peer:1",
+      get_request("/.well-known/core")
+      .with_message_id(0x1002)
+      .add_option(@wire.CoapOption::new(@wire.OPT_ETAG, tag.value())),
+    )
+    .unwrap()
+  assert_eq(second.code().to_dotted(), "2.03")
+  assert_eq(second.payload().length().to_int(), 0)
+}

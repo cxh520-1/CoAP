@@ -35,6 +35,28 @@ pub fn unknown_critical_option(msg : @wire.Message) -> Int32? {
 }
 
 ///|
+/// How many confirmable exchanges the server remembers for duplicate
+/// suppression.
+///
+/// RFC 7252 section 4.5 says a recipient must process a retransmitted
+/// confirmable request only once and answer every copy with the same response.
+/// A retransmission is recognised here by *the request being byte identical and
+/// coming from the same peer*, so the cache needs no clock and can never replay
+/// a different request by mistake; a message id that is reused for a genuinely
+/// new request is simply treated as new.  The cache is a bounded ring because a
+/// device serves a handful of peers, not a million.
+pub const EXCHANGE_CACHE_SIZE : Int32 = 32
+
+///|
+/// One remembered exchange: the exact request bytes and the reply that was
+/// sent for them.
+struct CachedExchange {
+  peer : String
+  request : Bytes
+  reply : @wire.Message
+}
+
+///|
 /// A partial Block1 upload, keyed by peer and path so that two devices can
 /// upload to the same resource at the same time.
 struct PendingUpload {
@@ -55,6 +77,7 @@ pub struct Server {
   max_body : Int32
   preferred_szx : Int32
   mut uploads : Array[PendingUpload]
+  mut exchange_cache : Array[CachedExchange]
 }
 
 ///|
@@ -67,6 +90,7 @@ pub fn Server::new() -> Server {
     // 1024 byte blocks fit in a 1280 byte IPv6 MTU without fragmentation.
     preferred_szx: 6,
     uploads: [],
+    exchange_cache: [],
   }
 }
 
@@ -78,6 +102,7 @@ pub fn Server::with_max_body(self : Server, max_body : Int32) -> Server {
     max_body,
     preferred_szx: self.preferred_szx,
     uploads: self.uploads,
+    exchange_cache: self.exchange_cache,
   }
 }
 
@@ -89,6 +114,7 @@ pub fn Server::with_preferred_szx(self : Server, szx : Int32) -> Server {
     max_body: self.max_body,
     preferred_szx: szx,
     uploads: self.uploads,
+    exchange_cache: self.exchange_cache,
   }
 }
 
@@ -137,6 +163,98 @@ pub fn Server::link_format(self : Server) -> String {
 }
 
 ///|
+/// CoRE Link Format document filtered by the query of a discovery request
+/// (RFC 6690 section 4.1): `href` matches a path prefix, `rt`, `if` and `ct`
+/// match the corresponding attribute, and a trailing `*` turns any of them into
+/// a prefix match.  Unknown search attributes are ignored, which is what lets a
+/// client add private ones without breaking discovery.
+pub fn Server::discovery(self : Server, query : String) -> String {
+  let filters = search_filters(query)
+  let buf = @buffer.Buffer(capacity=256)
+  let mut first = true
+  for res in self.resources {
+    if !resource_matches(res, filters) {
+      continue
+    }
+    if !first {
+      buf.write_utf8(",")
+    }
+    buf.write_utf8(res.to_link())
+    first = false
+  }
+  @utf8.decode_lossy(buf.to_bytes()[:])
+}
+
+///|
+/// Split `rt=temperature-c&if=sensor` into key/value pairs.
+fn search_filters(query : String) -> Array[(String, String)] {
+  let out : Array[(String, String)] = []
+  if query.length() == 0 {
+    return out
+  }
+  for part in query.split("&") {
+    let text = part.to_owned()
+    match text.split("=").collect() {
+      [key, value] => out.push((key.to_owned(), value.to_owned()))
+      [key] => out.push((key.to_owned(), ""))
+      _ => ()
+    }
+  }
+  out
+}
+
+///|
+/// Attribute match with the optional trailing wildcard of RFC 6690 section 4.1.
+fn query_match(candidate : String, wanted : String) -> Bool {
+  if wanted.length() == 0 {
+    return true
+  }
+  let (text, wildcard) = strip_star(wanted)
+  if wildcard {
+    candidate.has_prefix(text[:])
+  } else {
+    candidate == text
+  }
+}
+
+///|
+/// Drop one trailing `*` and report whether it was there.
+fn strip_star(text : String) -> (String, Bool) {
+  let chars = text.to_array()
+  let n = chars.length().to_int()
+  if n == 0 {
+    return (text, false)
+  }
+  if chars[n - 1] != '*' {
+    return (text, false)
+  }
+  let buf = @buffer.Buffer(capacity=16)
+  for i in 0..<(n - 1) {
+    buf.write_char_utf8(chars[i])
+  }
+  (@utf8.decode_lossy(buf.to_bytes()[:]), true)
+}
+
+///|
+fn resource_matches(res : Resource, filters : Array[(String, String)]) -> Bool {
+  for pair in filters {
+    let key = pair.0
+    let value = pair.1
+    let hit = match key {
+      "href" => query_match(res.path(), value)
+      "rt" => query_match(res.resource_type(), value)
+      "if" => query_match(res.interfaces(), value)
+      "ct" => query_match(res.content_format_text(), value)
+      _ => true
+    }
+    if !hit {
+      return false
+    }
+  }
+  true
+}
+
+///|
 /// Handle one decoded request and return the message to send back, or `None`
 /// when nothing should be sent (a NON request whose response would be empty,
 /// or a message that is not a request at all).
@@ -145,14 +263,92 @@ pub fn Server::handle(
   remote : String,
   msg : @wire.Message,
 ) -> @wire.Message? {
+  if msg.typ() == @wire.Rst {
+    // RFC 7641 section 3.6: a Reset answering a notification cancels the
+    // subscription that the token belongs to, and nothing is sent back.
+    self.registry.unsubscribe_token(remote, msg.token()) |> ignore
+    return None
+  }
   if !msg.code().is_request() {
     return None
   }
-  let outcome = self.respond(remote, msg)
-  match outcome {
-    None => None
-    Some(reply) => Some(self.build_reply(msg, reply))
+  let fingerprint = match msg.encode() {
+    Ok(bytes) => bytes
+    Err(_) => Bytes::from_array([])
   }
+  let confirmable = msg.typ() == @wire.Con
+  if confirmable && fingerprint.length() > 0 {
+    match self.cached_exchange(remote, fingerprint) {
+      Some(reply) => return Some(reply)
+      None => ()
+    }
+  }
+  match self.respond(remote, msg) {
+    None => None
+    Some(reply) =>
+      Some(self.finish(remote, fingerprint, confirmable, msg, reply))
+  }
+}
+
+///|
+/// Build the reply for a request that was actually processed, and remember it
+/// when it can be retransmitted to.
+fn Server::finish(
+  self : Server,
+  remote : String,
+  fingerprint : Bytes,
+  confirmable : Bool,
+  request : @wire.Message,
+  reply : Response,
+) -> @wire.Message {
+  let built = self.build_reply(request, reply)
+  if confirmable && fingerprint.length() > 0 {
+    self.remember_exchange(remote, fingerprint, built)
+  }
+  built
+}
+
+///|
+/// The reply already produced for exactly these request bytes, if any.
+fn Server::cached_exchange(
+  self : Server,
+  remote : String,
+  request : Bytes,
+) -> @wire.Message? {
+  for item in self.exchange_cache {
+    if item.peer == remote && @crypto.same(item.request, request) {
+      return Some(item.reply)
+    }
+  }
+  None
+}
+
+///|
+/// Remember one exchange, keeping the cache within `EXCHANGE_CACHE_SIZE`
+/// entries.  The oldest entry is dropped first.
+fn Server::remember_exchange(
+  self : Server,
+  remote : String,
+  request : Bytes,
+  reply : @wire.Message,
+) -> Unit {
+  let kept : Array[CachedExchange] = []
+  for item in self.exchange_cache {
+    if !(item.peer == remote && @crypto.same(item.request, request)) {
+      kept.push(item)
+    }
+  }
+  kept.push({ peer: remote, request, reply, })
+  let excess = kept.length().to_int() - EXCHANGE_CACHE_SIZE.to_int()
+  if excess <= 0 {
+    self.exchange_cache = kept
+    return
+  }
+  let trimmed : Array[CachedExchange] = []
+  for i in excess..<kept.length().to_int() {
+    trimmed.push(kept[i])
+  }
+  self.exchange_cache = trimmed
 }
 
 ///|
@@ -197,9 +393,13 @@ fn Server::respond(
   }
   let path = msg.uri_path()
   if path == "/.well-known/core" {
-    return Some(
-      Response::content(@wire.CT_LINK_FORMAT, @utf8.encode(self.link_format())),
+    // The discovery document is a representation like any other, so it takes
+    // the same ETag and the same 2.03 validation as a resource body.
+    let reply = Response::content(
+      @wire.CT_LINK_FORMAT,
+      @utf8.encode(self.discovery(msg.uri_query())),
     )
+    return Some(conditional_get(msg, reply))
   }
   let resource = match self.resource(path) {
     Some(res) => res
@@ -207,6 +407,21 @@ fn Server::respond(
       return Some(
         Response::error(@wire.Code::not_found(), "no resource at \{path}"),
       )
+  }
+  // RFC 7959 section 2.9.3: a Size1 above what this endpoint accepts is
+  // rejected before the first fragment is stored, and the 4.13 reply tells the
+  // client the largest body that would be accepted.
+  match msg.uint_option(@wire.OPT_SIZE1) {
+    Some(declared) =>
+      if declared > self.max_body {
+        return Some(
+          Response::error(
+            @wire.Code::request_entity_too_large(),
+            "Size1 \{declared} exceeds \{self.max_body}",
+          ).with_option(@wire.CoapOption::uint(@wire.OPT_SIZE1, self.max_body)),
+        )
+      }
+    None => ()
   }
   // Uploads: a Block1 request carries a fragment of a larger body.
   let mut request = Request::new(msg, path, remote)
@@ -235,34 +450,135 @@ fn Server::respond(
           // RFC 7959 section 2.9.2: the 4.08 response carries the block number
           // the server expects next, which is how the client resynchronises.
           let hint = @blockwise.Block::new(expected, false, block.szx())
-          return Some(
-            Response::error(code, "\{err}").with_option(
-              hint.to_option(@wire.OPT_BLOCK1),
-            ),
+          let mut response = Response::error(code, "\{err}").with_option(
+            hint.to_option(@wire.OPT_BLOCK1),
           )
+          if code.bits() == @wire.Code::request_entity_too_large().bits() {
+            response = response.with_option(
+              @wire.CoapOption::uint(@wire.OPT_SIZE1, self.max_body),
+            )
+          }
+          return Some(response)
         }
       }
     Err(err) => return Some(Response::error(@wire.Code::bad_option(), "\{err}"))
   }
+  // Write methods are conditional (RFC 7252 section 5.10.8): the precondition
+  // is checked against the representation that is current now, before the
+  // handler runs, so a stale writer cannot silently overwrite a fresher value.
+  let verb = msg.code().bits()
+  if verb == @wire.Code::put().bits() || verb == @wire.Code::post().bits() {
+    match precondition(remote, resource, msg) {
+      Some(failure) => return Some(failure)
+      None => ()
+    }
+  }
+  let is_get = verb == @wire.Code::get().bits()
   // Observe registration is only meaningful for GET on an observable resource.
   let action = @observe.request_action(msg)
-  if msg.code().bits() == @wire.Code::get().bits() && resource.observable() {
+  if is_get && resource.observable() {
     match action {
       @observe.Register => {
         let seq = self.registry.subscribe(path, remote, msg.token(), 0)
-        let reply = resource.handle(request)
+        let reply = conditional_get(msg, resource.handle(request))
         return Some(
           reply.with_option(@wire.CoapOption::uint(@wire.OPT_OBSERVE, seq)),
         )
       }
       @observe.Deregister => {
         self.registry.unsubscribe(path, remote, msg.token()) |> ignore
-        return Some(resource.handle(request))
+        return Some(conditional_get(msg, resource.handle(request)))
       }
       @observe.NotObserved => ()
     }
   }
-  Some(resource.handle(request))
+  let reply = resource.handle(request)
+  if is_get {
+    Some(conditional_get(msg, reply))
+  } else {
+    Some(reply)
+  }
+}
+
+///|
+/// Representation tag: the first four bytes of SHA-256 over the payload.  Four
+/// bytes is inside the 1..8 bytes RFC 7252 section 5.10.6 allows, and the tag
+/// changes as soon as one byte of the representation changes.
+pub fn etag_of(payload : Bytes) -> Bytes {
+  @wire.slice_bytes(@crypto.sha256(payload), 0, 4)
+}
+
+///|
+/// Conditional GET (RFC 7252 section 5.10.6): when one of the request's ETag
+/// options equals the tag of the representation that would be sent, the client
+/// already holds a fresh copy, so the answer is `2.03 Valid` without a payload.
+/// Block-wise reads still get the fragment, because validation is defined for
+/// the whole representation rather than for one block.
+fn conditional_get(request : @wire.Message, reply : Response) -> Response {
+  if !reply.code().is_success() {
+    return reply
+  }
+  let tag = etag_of(reply.payload())
+  let etag = @wire.CoapOption::new(@wire.OPT_ETAG, tag)
+  let asked = request.options_of(@wire.OPT_ETAG)
+  if asked.length() > 0 && !request.has_option(@wire.OPT_BLOCK2) {
+    for candidate in asked {
+      if @crypto.same(candidate.value(), tag) {
+        return Response::new(@wire.Code::valid()).with_option(etag)
+      }
+    }
+  }
+  reply.with_option(etag)
+}
+
+///|
+/// Evaluate If-Match / If-None-Match of an unsafe request (RFC 7252 section
+/// 5.10.8).  The resource tree of this library is static, so a resource that
+/// was found always exists: `If-None-Match` therefore always fails here, which
+/// is exactly the "create only if it does not exist" rule.
+fn precondition(
+  remote : String,
+  resource : Resource,
+  msg : @wire.Message,
+) -> Response? {
+  if msg.has_option(@wire.OPT_IF_NONE_MATCH) {
+    return Some(
+      Response::error(
+        @wire.Code::precondition_failed(),
+        "If-None-Match: \{resource.path()} already exists",
+      ),
+    )
+  }
+  let tags = msg.options_of(@wire.OPT_IF_MATCH)
+  if tags.length() == 0 {
+    return None
+  }
+  let current = representation_etag(remote, resource)
+  for tag in tags {
+    if @crypto.same(tag.value(), current) {
+      return None
+    }
+  }
+  Some(
+    Response::error(
+      @wire.Code::precondition_failed(),
+      "If-Match does not match the current representation",
+    ),
+  )
+}
+
+///|
+/// Tag of what the resource would answer a GET with right now.
+fn representation_etag(remote : String, resource : Resource) -> Bytes {
+  let probe = @wire.Message::new(
+    @wire.Con,
+    @wire.Code::get(),
+    0,
+    Bytes::from_array([]),
+  ).set_uri_path(resource.path())
+  etag_of(
+    resource.handle(Request::new(probe, resource.path(), remote)).payload(),
+  )
 }
 
 ///|
@@ -409,9 +725,20 @@ pub fn Server::notifications(
   next_mid : () -> Int32,
 ) -> Array[@wire.Message] {
   let subs = self.registry.touch(path, now)
+  // A notification carries a representation, so it advertises the format the
+  // resource declared; without it a client cannot tell what the bytes mean.
+  let format = match self.resource(path) {
+    Some(res) => res.content_format()
+    None => -1
+  }
   let out : Array[@wire.Message] = []
   for sub in subs {
-    let note = @observe.notification(sub, @wire.Non, code, next_mid(), body)
+    let mut note = @observe.notification(sub, @wire.Non, code, next_mid(), body)
+    if format >= 0 {
+      note = note.add_option(
+        @wire.CoapOption::uint(@wire.OPT_CONTENT_FORMAT, format),
+      )
+    }
     out.push(note)
   }
   out

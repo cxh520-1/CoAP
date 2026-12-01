@@ -27,14 +27,14 @@ CoAP 的难点几乎都不在收发字节，而在状态机：重传定时器该
 | `packages/wire` | 报文与选项编解码 | 否 |
 | `packages/blockwise` | Block1/Block2 状态与偏移校验 | 否 |
 | `packages/observe` | 订阅表与新鲜度判定 | 否 |
-| `packages/server` | 资源树、分发、发现 | 否 |
+| `packages/server` | 资源树、分发、发现过滤、去重与条件请求 | 否 |
 | `packages/client` | 重传、令牌匹配、独立响应 | 否 |
 | `packages/stream` | RFC 8323 帧与信令 | 否 |
 | `packages/crypto` | SHA-256 / HMAC / HKDF / AES-128 / CCM | 否 |
 | `packages/oscore` | OSCORE 选项、密钥上下文、消息封装、重放窗口 | 否 |
 | 使用方 | 收字节、调 `handle` / `tick`、发字节 | 是 |
 
-收益是可验证性：本仓库 93 个测试全部不依赖网络，其中包含「丢包后重传」「分块乱序被拒」「订阅序号回绕」这类只有靠状态注入才能稳定复现的场景。
+收益是可验证性：本仓库 106 个测试全部不依赖网络，其中包含「丢包后重传」「分块乱序被拒」「订阅序号回绕」这类只有靠状态注入才能稳定复现的场景。
 
 生成式测试是其中一例：`packages/wire/generative_wbtest.mbt` 用固定种子随机构造 300 条报文，选项值长度只取 0/12/13/14/268/269 这些扩展字节的边界，校验「编码→解码→再编码」三步的字节完全一致。种子固定，失败可复现。
 
@@ -52,7 +52,7 @@ packages/oscore       RFC 8613         OSCORE 选项、密钥派生、封装解�
 cmd/demo              —               完整会话的报文轨迹演示
 ```
 
-依赖方向是单向的：`wire` 与 `crypto` 都没有内部依赖，`blockwise` / `observe` 只依赖 `wire`，`server` / `client` 组合前三者，`stream` 只依赖 `wire`，`oscore` 依赖 `wire` 与 `crypto`。`crypto` 不依赖 `wire`，因此可以被其他需要哈希或 AEAD 的项目单独引用。
+依赖方向是单向的：`wire` 与 `crypto` 都没有内部依赖，`blockwise` / `observe` 只依赖 `wire`，`server` / `client` 组合前三者，其中 `server` 还借用 `crypto` 的 SHA-256 生成 ETag；`stream` 只依赖 `wire`，`oscore` 依赖 `wire` 与 `crypto`。`crypto` 不依赖 `wire`，因此可以被其他需要哈希或 AEAD 的项目单独引用。
 
 ## 运行演示
 
@@ -64,8 +64,8 @@ moon run cmd/demo
 
 ```
 === 2. GET with a block-wise download of a 6 KiB representation ===
-  block 0: 1024 bytes, more=true              | 6445000100000001c12ab10e521800ff...
-  block 5: 1024 bytes, more=false             | 6445000600000006c12ab156521800ff...
+  block 0: 1024 bytes, more=true              | 64450001000000014458049d52812ab1...
+  block 5: 1024 bytes, more=false             | 64450006000000064458049d52812ab1...
   reassembled 6144 bytes, checksum 96021, expected 96021
 
 === 3. Block1 upload of a 1500 byte configuration ===
@@ -74,7 +74,7 @@ moon run cmd/demo
 
 === 4. Observe: register, then two notifications ===
 C->S CON mid=7 GET tok=00000007 path=/sensors/temp          | 4401000700000007605773656e736f72730474656d70
-S->C ACK mid=7 2.05 Content tok=00000007                    | 64450007000000076060ff32312e352043
+S->C ACK mid=7 2.05 Content tok=00000007                    | 6445000700000007445887cf3f2060ff32312e352043
 S->C NON mid=28673 2.05 Content tok=00000007                | 54457001000000076101ff32322e352043
 
 === 7. OSCORE: the same request, encrypted end to end (RFC 8613) ===
@@ -82,7 +82,7 @@ S->C NON mid=28673 2.05 Content tok=00000007                | 544570010000000761
   server read: CON mid=23839 GET tok=00003974 path=/sensors/temp payload=0B
 ```
 
-`cmd/demo` 覆盖发现、分块下载、分块上传、订阅、丢包重传、TCP 帧、OSCORE 七个场景，可直接录制为演示视频。
+`cmd/demo` 覆盖发现、分块下载、分块上传、订阅、丢包重传、TCP 帧、OSCORE 七个场景，可直接录制为演示视频；完整输出见 [`docs/demo.txt`](docs/demo.txt)，上面这段就是从那个文件里摘的。
 
 ## 实现要点
 
@@ -104,6 +104,12 @@ S->C NON mid=28673 2.05 Content tok=00000007                | 544570010000000761
 | OSCORE 派生标签 | 规范写的是 `"Key"`（大写 K）与 `"IV"`；写成小写会得到一整套看似正常但互不兼容的密钥 | `oscore/context.mbt` |
 | COSE 类型字节 | `info` 里的 `"Key"` 是 CBOR 文本串（首字节 `0x63`），写成字节串（`0x43`）派生结果完全不同 | `oscore/cbor.mbt` |
 | OSCORE kid 标志 | 请求置 `k` 位即使标识符为空，通知必须清位，两者选项长度差一个字节 | `oscore/option.mbt` |
+| 重复 CON | 同一对端、字节完全一致的 CON 视为重传：回放缓存的响应，不再执行一次处理函数；不同 Message ID 仍是新交换 | `server/server.mbt` |
+| ETag | 表示的前 4 字节 SHA-256；GET 带相同 ETag 时回 `2.03 Valid` 且不带载荷，分块读仍返回块本身 | `server/server.mbt` |
+| 前置条件 | `If-Match` 与当前表示比对，不符回 `4.12`；资源树是静态的，`If-None-Match` 必然失败 | `server/server.mbt` |
+| Size1 | 声明长度超过上限时在收第一块之前回 `4.13`，并回带可接受的上限 | `server/server.mbt` |
+| 发现过滤 | `?rt=` / `?if=` / `?ct=` / `?href=` 逐条匹配，尾部 `*` 是前缀匹配，未知属性不缩小结果 | `server/server.mbt` |
+| RST 取消订阅 | 通知被 Reset 时按「对端 + Token」摘除订阅，不依赖路径 | `observe/observe.mbt` |
 
 ## 测试
 
@@ -111,14 +117,14 @@ S->C NON mid=28673 2.05 Content tok=00000007                | 544570010000000761
 moon test
 ```
 
-当前 93 个测试，按包分布：
+当前 106 个测试，按包分布：
 
 | 包 | 测试数 | 覆盖内容 |
 |---|---|---|
 | `wire` | 15 | 规范字节向量、选项排序、扩展字节边界、六类拒绝路径、300 例生成式往返 |
 | `blockwise` | 12 | 块选项最小编码、600 字节分块上传、乱序/超大/超限拒绝、SZX 中途缩小 |
 | `observe` | 8 | 注册语义、序号回绕、128 秒窗口、订阅表增删改 |
-| `server` | 14 | 发现、未知资源、关键选项、分块收发、订阅与通知 |
+| `server` | 27 | 发现与过滤、未知资源、关键选项、分块收发、订阅与通知、重复 CON 去重、ETag 与条件请求、Size1 预检、RST 取消订阅 |
 | `client` | 9 | 参数表、令牌匹配、空 ACK、RST、退避与放弃 |
 | `stream` | 10 | Figure 5 向量、8/16 位扩展长度、拆包、多帧、CSM、Ping/Pong |
 | `crypto` | 13 | FIPS 180-4 摘要、RFC 4231 HMAC、RFC 5869 HKDF、FIPS 197 AES、CCM 往返与篡改拒绝 |

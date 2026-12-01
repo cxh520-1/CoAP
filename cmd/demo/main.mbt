@@ -61,6 +61,7 @@ fn build_server(
     })
     .with_title("Room temperature")
     .with_type("temperature-c")
+    .with_content_format(@wire.CT_TEXT_PLAIN)
     .with_observable(true),
   )
   server.add(
@@ -71,13 +72,15 @@ fn build_server(
       )
     })
     .with_title("Device configuration")
-    .with_type("application/octet-stream"),
+    .with_type("application/octet-stream")
+    .with_content_format(@wire.CT_OCTET_STREAM),
   )
   server.add(
     @server.Resource::new("/firmware", fn(_request) {
       @server.Response::content(@wire.CT_OCTET_STREAM, payload_of(6144))
     })
     .with_title("Firmware image")
+    .with_content_format(@wire.CT_OCTET_STREAM)
     .with_type("application/octet-stream"),
   )
   server

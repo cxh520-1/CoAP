@@ -41,6 +41,7 @@ pub fn Registry::of_path(Self, String) -> Array[Subscription]
 pub fn Registry::subscribe(Self, String, String, Bytes, Int32) -> Int32
 pub fn Registry::touch(Self, String, Int32) -> Array[Subscription]
 pub fn Registry::unsubscribe(Self, String, String, Bytes) -> Bool
+pub fn Registry::unsubscribe_token(Self, String, Bytes) -> Int32
 
 pub struct Subscription {
   path : String

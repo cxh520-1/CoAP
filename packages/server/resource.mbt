@@ -159,6 +159,7 @@ pub struct Resource {
   resource_type : String
   interfaces : String
   observable : Bool
+  content_format : Int32
   handler : (Request) -> Response
 }
 
@@ -173,6 +174,8 @@ pub fn Resource::new(
     resource_type: "",
     interfaces: "",
     observable: false,
+    // -1 means "not declared", which keeps the `ct` attribute off the link.
+    content_format: -1,
     handler,
   }
 }
@@ -185,6 +188,7 @@ pub fn Resource::with_title(self : Resource, title : String) -> Resource {
     resource_type: self.resource_type,
     interfaces: self.interfaces,
     observable: self.observable,
+    content_format: self.content_format,
     handler: self.handler,
   }
 }
@@ -197,6 +201,7 @@ pub fn Resource::with_type(self : Resource, resource_type : String) -> Resource 
     resource_type,
     interfaces: self.interfaces,
     observable: self.observable,
+    content_format: self.content_format,
     handler: self.handler,
   }
 }
@@ -212,6 +217,7 @@ pub fn Resource::with_interface(
     resource_type: self.resource_type,
     interfaces,
     observable: self.observable,
+    content_format: self.content_format,
     handler: self.handler,
   }
 }
@@ -227,6 +233,25 @@ pub fn Resource::with_observable(
     resource_type: self.resource_type,
     interfaces: self.interfaces,
     observable,
+    content_format: self.content_format,
+    handler: self.handler,
+  }
+}
+
+///|
+/// Declare the Content-Format this resource serves, so that discovery can
+/// advertise it as `;ct=` (RFC 6690 section 3.1) and filter on it.
+pub fn Resource::with_content_format(
+  self : Resource,
+  content_format : Int32,
+) -> Resource {
+  {
+    path: self.path,
+    title: self.title,
+    resource_type: self.resource_type,
+    interfaces: self.interfaces,
+    observable: self.observable,
+    content_format,
     handler: self.handler,
   }
 }
@@ -257,6 +282,22 @@ pub fn Resource::observable(self : Resource) -> Bool {
 }
 
 ///|
+pub fn Resource::content_format(self : Resource) -> Int32 {
+  self.content_format
+}
+
+///|
+/// The declared Content-Format as text, or the empty string when the resource
+/// did not declare one.  Discovery filters compare against this form.
+pub fn Resource::content_format_text(self : Resource) -> String {
+  if self.content_format < 0 {
+    ""
+  } else {
+    self.content_format.to_string()
+  }
+}
+
+///|
 pub fn Resource::handle(self : Resource, request : Request) -> Response {
   (self.handler)(request)
 }
@@ -271,6 +312,9 @@ pub fn Resource::to_link(self : Resource) -> String {
   }
   if self.interfaces.length() > 0 {
     buf.write_utf8(";if=\"\{self.interfaces}\"")
+  }
+  if self.content_format >= 0 {
+    buf.write_utf8(";ct=\{self.content_format}")
   }
   if self.title.length() > 0 {
     buf.write_utf8(";title=\"\{self.title}\"")

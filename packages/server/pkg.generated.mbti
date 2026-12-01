@@ -7,11 +7,17 @@ import {
 }
 
 // Values
+pub const EXCHANGE_CACHE_SIZE : Int32 = 32
+
+pub fn etag_of(Bytes) -> Bytes
+
 pub fn unknown_critical_option(@wire.Message) -> Int32?
 
 // Errors
 
 // Types and methods
+type CachedExchange
+
 type PendingUpload
 
 pub struct Request {
@@ -35,8 +41,11 @@ pub struct Resource {
   resource_type : String
   interfaces : String
   observable : Bool
+  content_format : Int32
   handler : (Request) -> Response
 }
+pub fn Resource::content_format(Self) -> Int32
+pub fn Resource::content_format_text(Self) -> String
 pub fn Resource::handle(Self, Request) -> Response
 pub fn Resource::interfaces(Self) -> String
 pub fn Resource::new(String, (Request) -> Response) -> Self
@@ -45,6 +54,7 @@ pub fn Resource::path(Self) -> String
 pub fn Resource::resource_type(Self) -> String
 pub fn Resource::title(Self) -> String
 pub fn Resource::to_link(Self) -> String
+pub fn Resource::with_content_format(Self, Int32) -> Self
 pub fn Resource::with_interface(Self, String) -> Self
 pub fn Resource::with_observable(Self, Bool) -> Self
 pub fn Resource::with_title(Self, String) -> Self
@@ -72,8 +82,10 @@ pub struct Server {
   max_body : Int32
   preferred_szx : Int32
   mut uploads : Array[PendingUpload]
+  mut exchange_cache : Array[CachedExchange]
 }
 pub fn Server::add(Self, Resource) -> Unit
+pub fn Server::discovery(Self, String) -> String
 pub fn Server::handle(Self, String, @wire.Message) -> @wire.Message?
 pub fn Server::handle_wire(Self, String, Bytes) -> Result[Bytes?, @wire.DecodeError]
 pub fn Server::link_format(Self) -> String
