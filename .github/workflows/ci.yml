@@ -19,14 +19,42 @@ jobs:
       - name: Show toolchain version
         run: moon version
 
+      - name: README.md must mirror README.mbt.md
+        run: |
+          # README.mbt.md is the source of truth: its `mbt check` block is
+          # compiled and executed below. README.md exists only because GitHub
+          # renders that name on the repo front page, and a symlink cannot be
+          # committed from a Windows checkout, so keep the two byte-identical.
+          if ! cmp -s README.md README.mbt.md; then
+            echo "README.md and README.mbt.md diverge; run: cp README.mbt.md README.md"
+            diff -u README.md README.mbt.md | head -40
+            exit 1
+          fi
+
       - name: Format check
         run: moon fmt --check
 
       - name: Type check
         run: moon check --deny-warn
 
-      - name: Test
+      - name: Interface files are up to date
+        run: |
+          # `moon check` rewrites pkg.generated.mbti; a dirty tree here means a
+          # public signature changed without the committed .mbti following it.
+          if ! git diff --quiet -- '**/pkg.generated.mbti' 'pkg.generated.mbti'; then
+            echo "pkg.generated.mbti is stale; commit the regenerated files"
+            git diff --stat -- '**/pkg.generated.mbti' 'pkg.generated.mbti'
+            exit 1
+          fi
+
+      - name: Test (wasm)
         run: moon test
+
+      - name: Test (wasm-gc)
+        run: moon test --target wasm-gc
+
+      - name: Test (js)
+        run: moon test --target js
 
       - name: Build the demo
         run: moon build cmd/demo
