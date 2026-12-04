@@ -8,6 +8,15 @@ fn payload_of(n : Int32) -> Bytes {
 }
 
 ///|
+/// A connection that already exchanged CSMs, the state every other test needs
+/// before it can carry application messages.
+fn opened(now : Int32) -> Connection {
+  let connection = Connection::new()
+  let _ = connection.on_message(csm(1152, true), now)
+  connection
+}
+
+///|
 test "the RFC 8323 figure 5 example encodes to three bytes" {
   let msg = @wire.Message::new(@wire.Non, @wire.Code::valid(), 0, b"\x7f")
   assert_eq(@wire.hex_encode(frame(msg)), "01437f")
@@ -121,7 +130,8 @@ test "CSM announces message size and block wise support" {
   }
   let connection = Connection::new()
   assert_true(!connection.csm_received())
-  match connection.on_message(list[0]) {
+  assert_eq(connection.state(), Connecting)
+  match connection.on_message(list[0], 0) {
     PeerCsm(size, block_wise) => {
       assert_eq(size, 1152)
       assert_eq(block_wise, true)
@@ -130,6 +140,35 @@ test "CSM announces message size and block wise support" {
   }
   assert_true(connection.csm_received())
   assert_eq(connection.remote_max_size(), 1152)
+  assert_eq(connection.state(), Active)
+  assert_true(connection.is_ready())
+}
+
+///|
+test "an application message before the peer's CSM is a protocol violation" {
+  let connection = Connection::new()
+  // A Ping is a signalling message, but it is still not the required CSM.
+  match connection.on_message(ping(b"\x01"), 0) {
+    ProtocolViolation(text) => assert_true(text.contains("7.02"))
+    _ => abort("a message before the CSM must be rejected")
+  }
+  assert_eq(connection.state(), Closing)
+  assert_true(!connection.is_ready())
+  // A CSM that arrives afterwards does not resurrect the connection.
+  match connection.on_message(csm(1024, false), 10) {
+    PeerCsm(_, _) => abort("the handshake already failed")
+    _ => ()
+  }
+}
+
+///|
+test "an Abort may arrive before the CSM" {
+  let connection = Connection::new()
+  match connection.on_message(abort_message("no shared version"), 0) {
+    Abort(text) => assert_eq(text, "no shared version")
+    _ => abort("an early abort is legal")
+  }
+  assert_eq(connection.state(), Closed)
 }
 
 ///|
@@ -138,14 +177,65 @@ test "ping is answered with a pong carrying the same token" {
   let response = pong(request.token(), true)
   assert_eq(@wire.hex_encode(response.token()), "2a2a")
   assert_true(response.has_option(2))
-  let connection = Connection::new()
-  match connection.on_message(request) {
+  let connection = opened(0)
+  match connection.on_message(request, 10) {
     Ping(token) => assert_eq(@wire.hex_encode(token), "2a2a")
     _ => abort("expected a ping")
   }
-  match connection.on_message(response) {
+  match connection.on_message(response, 20) {
     Pong(token) => assert_eq(@wire.hex_encode(token), "2a2a")
     _ => abort("expected a pong")
+  }
+}
+
+///|
+test "an idle peer is probed and an unanswered probe is unresponsive" {
+  // The CSM arrives at t=0, then the peer goes quiet.
+  let connection = opened(0)
+  assert_eq(connection.health(1000), Alive)
+  // 29 s of silence is inside the interval: no probe yet.
+  assert_true(connection.ping_due(29000) is None)
+  let probe = connection.ping_due(30000).unwrap()
+  assert_eq(probe.code().bits(), @wire.Code::ping().bits())
+  // First probe of this connection gets token 0x0001.
+  assert_eq(@wire.hex_encode(probe.token()), "0001")
+  // One outstanding probe: no second Ping while waiting.
+  assert_true(connection.ping_due(30500) is None)
+  assert_eq(connection.health(30500), Checking)
+  // The Pong arrives just inside PONG_TIMEOUT.
+  match connection.on_message(pong(probe.token(), false), 38000) {
+    Pong(token) => assert_eq(@wire.hex_encode(token), "0001")
+    _ => abort("expected the pong")
+  }
+  assert_eq(connection.health(38000), Alive)
+  // Silence resumes: probe again, then let it lapse.
+  assert_true(connection.ping_due(60000) is None)
+  let second = connection.ping_due(68000).unwrap()
+  assert_eq(@wire.hex_encode(second.token()), "0002")
+  assert_eq(connection.health(77000), Checking)
+  assert_eq(connection.health(78000), Unresponsive)
+}
+
+///|
+test "release drains the connection and abort closes it" {
+  let connection = opened(0)
+  match connection.on_message(release(), 10) {
+    Release => ()
+    _ => abort("expected a release")
+  }
+  assert_eq(connection.state(), Closing)
+  // A closing connection never starts a new probe.
+  assert_true(connection.ping_due(120000) is None)
+  match connection.on_message(abort_message("bye"), 20) {
+    Abort(text) => assert_eq(text, "bye")
+    _ => abort("expected an abort")
+  }
+  assert_eq(connection.state(), Closed)
+  assert_eq(connection.health(30), Closed)
+  // Anything after the close is reported as such, not reclassified.
+  match connection.on_message(csm(1152, false), 40) {
+    Closed => ()
+    _ => abort("a closed connection stays closed")
   }
 }
 
@@ -158,7 +248,7 @@ test "abort carries its diagnostic payload" {
     Err(err) => abort("decode failed: \{err}")
   }
   let connection = Connection::new()
-  match connection.on_message(list[0]) {
+  match connection.on_message(list[0], 0) {
     Abort(text) => assert_eq(text, "bad CSM option")
     _ => abort("expected an abort")
   }
@@ -166,10 +256,11 @@ test "abort carries its diagnostic payload" {
 
 ///|
 test "requests and responses are classified by code class" {
-  let connection = Connection::new()
+  let connection = opened(0)
   match
     connection.on_message(
       @wire.Message::new(@wire.Non, @wire.Code::get(), 0, b""),
+      10,
     ) {
     Request(_) => ()
     _ => abort("0.01 is a request")
@@ -177,8 +268,20 @@ test "requests and responses are classified by code class" {
   match
     connection.on_message(
       @wire.Message::new(@wire.Non, @wire.Code::content(), 0, b""),
+      20,
     ) {
     Response(_) => ()
     _ => abort("2.05 is a response")
   }
+}
+
+///|
+test "a local close is recorded and stops probing" {
+  let connection = opened(0)
+  connection.start_closing()
+  assert_eq(connection.state(), Closing)
+  assert_true(connection.ping_due(60000) is None)
+  connection.close()
+  assert_eq(connection.state(), Closed)
+  assert_eq(connection.health(60000), Closed)
 }

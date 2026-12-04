@@ -47,6 +47,16 @@ fn checksum(data : Bytes) -> Int32 {
 }
 
 ///|
+fn health_text(health : @stream.Health) -> String {
+  match health {
+    @stream.Alive => "alive"
+    @stream.Checking => "checking"
+    @stream.Unresponsive => "unresponsive"
+    @stream.Closed => "closed"
+  }
+}
+
+///|
 /// Build the demo server: an observable temperature sensor, a writable config
 /// resource and a 6 KiB blob that only fits the wire through block-wise
 /// transfer.
@@ -73,7 +83,8 @@ fn build_server(
     })
     .with_title("Device configuration")
     .with_type("application/octet-stream")
-    .with_content_format(@wire.CT_OCTET_STREAM),
+    .with_content_format(@wire.CT_OCTET_STREAM)
+    .with_methods(@server.METHOD_GET | @server.METHOD_PUT),
   )
   server.add(
     @server.Resource::new("/firmware", fn(_request) {
@@ -112,7 +123,7 @@ fn main {
   let discovery_msg = @wire.Message::decode(discovery_reply).unwrap()
   show("S->C", discovery_reply, discovery_msg)
   println("     resources: \{@utf8.decode_lossy(discovery_msg.payload()[:])}")
-  let _ = client.on_message(discovery_msg)
+  let _ = client.on_message(discovery_msg, now)
 
   banner("2. GET with a block-wise download of a 6 KiB representation")
   let mut block_num = 0
@@ -136,7 +147,7 @@ fn main {
     more = block.more()
     block_num = block_num + 1
     now = now + 10
-    let _ = client.on_message(reply)
+    let _ = client.on_message(reply, now)
   }
   let body = Bytes::from_array(reassembled)
   println(
@@ -185,7 +196,7 @@ fn main {
   let observe_msg = @wire.Message::decode(observe_reply).unwrap()
   show("C->S", observe_wire, observe_request)
   show("S->C", observe_reply, observe_msg)
-  let _ = client.on_message(observe_msg)
+  let _ = client.on_message(observe_msg, now)
   println(
     "  observers for /sensors/temp: \{server.observer_count("/sensors/temp")}",
   )
@@ -223,6 +234,7 @@ fn main {
         println(
           "  tick at +5000 ms -> retransmit mid=\{msg.message_id()} token=\{@wire.hex_encode(msg.token())}",
         )
+      @client.Send(_) => println("  queued request released")
       @client.TimedOut(_) => println("  timed out")
     }
   }
@@ -230,7 +242,7 @@ fn main {
   let late_reply = server.handle_wire(remote, lost_wire).unwrap().unwrap()
   let late_msg = @wire.Message::decode(late_reply).unwrap()
   show("S->C", late_reply, late_msg)
-  match client.on_message(late_msg) {
+  match client.on_message(late_msg, now + 5000) {
     @client.Reply(reply) =>
       println(
         "  client matched the reply: \{reply.code().reason()} \{@utf8.decode_lossy(reply.payload()[:])}",
@@ -260,12 +272,50 @@ fn main {
     println("  decoded: \{decoded[0].to_line()}")
   }
   let connection = @stream.Connection::new()
-  match connection.on_message(@stream.csm(1152, true)) {
+  match connection.on_message(@stream.csm(1152, true), 0) {
     @stream.PeerCsm(size, block_wise) =>
       println("  peer CSM: max-message-size=\{size} block-wise=\{block_wise}")
     _ => println("  unexpected signalling message")
   }
-  banner("7. OSCORE: the same request, encrypted end to end (RFC 8613)")
+  banner("7. TCP connection lifecycle: CSM first, then keepalive (RFC 8323)")
+  let stream_conn = @stream.Connection::new()
+  match stream_conn.on_message(@stream.csm(1152, true), 0) {
+    @stream.PeerCsm(size, block_wise) =>
+      println("  peer CSM: max-message-size=\{size} block-wise=\{block_wise}")
+    _ => println("  unexpected signalling message")
+  }
+  println("  ready to carry requests: \{stream_conn.is_ready()}")
+  // 30 s of silence: the endpoint probes instead of trusting the socket.
+  let probe = stream_conn.ping_due(30000).unwrap()
+  println(
+    "  idle 30 s -> ping token=\{@wire.hex_encode(probe.token())} wire=\{@wire.hex_encode(@stream.frame(probe))}",
+  )
+  println(
+    "  health while the probe is out: \{health_text(stream_conn.health(31000))}",
+  )
+  let _ = stream_conn.on_message(@stream.pong(probe.token(), false), 31500)
+  println(
+    "  pong at +31.5 s -> health=\{health_text(stream_conn.health(31500))}",
+  )
+  let silent = stream_conn.ping_due(62000).unwrap()
+  println(
+    "  peer silent again -> ping token=\{@wire.hex_encode(silent.token())}",
+  )
+  println(
+    "  no pong for 10 s -> health=\{health_text(stream_conn.health(72000))}, the caller aborts and closes",
+  )
+
+  banner("8. A message before the CSM is a protocol violation (RFC 8323 3.3)")
+  let raw = @stream.Connection::new()
+  match raw.on_message(tcp_msg, 0) {
+    @stream.ProtocolViolation(text) => println("  rejected: \{text}")
+    _ => println("  accepted, which would be a bug")
+  }
+  println(
+    "  reply to send: \{@stream.abort_message("CSM must be the first message").to_line()}",
+  )
+
+  banner("9. OSCORE: the same request, encrypted end to end (RFC 8613)")
   let secret = @wire.hex_decode("0102030405060708090a0b0c0d0e0f10").unwrap()
   let salt = @wire.hex_decode("9e7ca92223786340").unwrap()
   let client_ctx = @oscore.SecurityContext::new(secret, salt, b"", b"\x01", b"")

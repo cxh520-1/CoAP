@@ -160,8 +160,23 @@ pub struct Resource {
   interfaces : String
   observable : Bool
   content_format : Int32
+  /// Bit mask of the methods this resource implements.  A method that is not
+  /// set is answered 4.05 instead of being passed to the handler.
+  allowed : Int32
   handler : (Request) -> Response
 }
+
+///|
+pub const METHOD_GET : Int32 = 1
+
+///|
+pub const METHOD_PUT : Int32 = 2
+
+///|
+pub const METHOD_POST : Int32 = 4
+
+///|
+pub const METHOD_DELETE : Int32 = 8
 
 ///|
 pub fn Resource::new(
@@ -176,6 +191,8 @@ pub fn Resource::new(
     observable: false,
     // -1 means "not declared", which keeps the `ct` attribute off the link.
     content_format: -1,
+    // GET is the only method a resource supports unless it says otherwise.
+    allowed: METHOD_GET,
     handler,
   }
 }
@@ -189,6 +206,7 @@ pub fn Resource::with_title(self : Resource, title : String) -> Resource {
     interfaces: self.interfaces,
     observable: self.observable,
     content_format: self.content_format,
+    allowed: self.allowed,
     handler: self.handler,
   }
 }
@@ -202,6 +220,7 @@ pub fn Resource::with_type(self : Resource, resource_type : String) -> Resource 
     interfaces: self.interfaces,
     observable: self.observable,
     content_format: self.content_format,
+    allowed: self.allowed,
     handler: self.handler,
   }
 }
@@ -218,6 +237,7 @@ pub fn Resource::with_interface(
     interfaces,
     observable: self.observable,
     content_format: self.content_format,
+    allowed: self.allowed,
     handler: self.handler,
   }
 }
@@ -234,6 +254,7 @@ pub fn Resource::with_observable(
     interfaces: self.interfaces,
     observable,
     content_format: self.content_format,
+    allowed: self.allowed,
     handler: self.handler,
   }
 }
@@ -252,8 +273,55 @@ pub fn Resource::with_content_format(
     interfaces: self.interfaces,
     observable: self.observable,
     content_format,
+    allowed: self.allowed,
     handler: self.handler,
   }
+}
+
+///|
+/// Replace the set of methods the resource implements.  Build the mask from
+/// `METHOD_GET`, `METHOD_PUT`, `METHOD_POST` and `METHOD_DELETE` with `|`.
+pub fn Resource::with_methods(self : Resource, allowed : Int32) -> Resource {
+  {
+    path: self.path,
+    title: self.title,
+    resource_type: self.resource_type,
+    interfaces: self.interfaces,
+    observable: self.observable,
+    content_format: self.content_format,
+    allowed,
+    handler: self.handler,
+  }
+}
+
+///|
+pub fn Resource::allowed_methods(self : Resource) -> Int32 {
+  self.allowed
+}
+
+///|
+/// Bit of the mask that corresponds to a request code, or 0 for a code that is
+/// not a request method.
+fn method_bit(bits : Int32) -> Int32 {
+  if bits == @wire.Code::get().bits() {
+    return METHOD_GET
+  }
+  if bits == @wire.Code::put().bits() {
+    return METHOD_PUT
+  }
+  if bits == @wire.Code::post().bits() {
+    return METHOD_POST
+  }
+  if bits == @wire.Code::delete().bits() {
+    return METHOD_DELETE
+  }
+  0
+}
+
+///|
+pub fn Resource::allows(self : Resource, code_bits : Int32) -> Bool {
+  let bit = method_bit(code_bits)
+  bit != 0 && (self.allowed & bit) != 0
 }
 
 ///|

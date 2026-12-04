@@ -3,6 +3,7 @@ package "cxh520-1/coap/packages/stream"
 
 import {
   "cxh520-1/coap/packages/wire",
+  "moonbitlang/core/debug",
 }
 
 // Values
@@ -17,6 +18,10 @@ pub const LENGTH_EXT_16 : Int32 = 269
 pub const LENGTH_EXT_32 : Int32 = 65805
 
 pub const LENGTH_EXT_8 : Int32 = 13
+
+pub const PING_INTERVAL : Int32 = 30000
+
+pub const PONG_TIMEOUT : Int32 = 10000
 
 pub fn abort_message(String) -> @wire.Message
 
@@ -33,17 +38,35 @@ pub fn release() -> @wire.Message
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum ConnState {
+  Connecting
+  Active
+  Closing
+  Closed
+}
+
 pub struct Connection {
   mut csm_received : Bool
   mut remote_max_size : Int32
   mut remote_block_wise : Bool
+  mut state : ConnState
+  mut last_rx : Int32
+  mut ping_sent_at : Int32
+  mut ping_counter : Int32
 }
+pub fn Connection::close(Self) -> Unit
 pub fn Connection::csm_received(Self) -> Bool
+pub fn Connection::health(Self, Int32) -> Health
 pub fn Connection::initial_csm(Int32, Bool) -> @wire.Message
+pub fn Connection::is_ready(Self) -> Bool
 pub fn Connection::new() -> Self
-pub fn Connection::on_message(Self, @wire.Message) -> StreamEvent
+pub fn Connection::on_message(Self, @wire.Message, Int32) -> StreamEvent
+pub fn Connection::ping_due(Self, Int32) -> @wire.Message?
 pub fn Connection::remote_block_wise(Self) -> Bool
 pub fn Connection::remote_max_size(Self) -> Int32
+pub fn Connection::start_closing(Self) -> Unit
+pub fn Connection::state(Self) -> ConnState
 
 pub struct Decoder {
   mut buffer : Array[Byte]
@@ -51,6 +74,14 @@ pub struct Decoder {
 pub fn Decoder::buffered(Self) -> Int32
 pub fn Decoder::new() -> Self
 pub fn Decoder::push(Self, Bytes) -> Result[Array[@wire.Message], @wire.DecodeError]
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Health {
+  Alive
+  Checking
+  Unresponsive
+  Closed
+}
 
 pub(all) enum StreamEvent {
   Request(@wire.Message)
@@ -60,6 +91,8 @@ pub(all) enum StreamEvent {
   Pong(Bytes)
   Release
   Abort(String)
+  ProtocolViolation(String)
+  Closed
 }
 
 // Type aliases

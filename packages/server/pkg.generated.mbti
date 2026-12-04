@@ -9,6 +9,14 @@ import {
 // Values
 pub const EXCHANGE_CACHE_SIZE : Int32 = 32
 
+pub const METHOD_DELETE : Int32 = 8
+
+pub const METHOD_GET : Int32 = 1
+
+pub const METHOD_POST : Int32 = 4
+
+pub const METHOD_PUT : Int32 = 2
+
 pub fn etag_of(Bytes) -> Bytes
 
 pub fn unknown_critical_option(@wire.Message) -> Int32?
@@ -42,8 +50,11 @@ pub struct Resource {
   interfaces : String
   observable : Bool
   content_format : Int32
+  allowed : Int32
   handler : (Request) -> Response
 }
+pub fn Resource::allowed_methods(Self) -> Int32
+pub fn Resource::allows(Self, Int32) -> Bool
 pub fn Resource::content_format(Self) -> Int32
 pub fn Resource::content_format_text(Self) -> String
 pub fn Resource::handle(Self, Request) -> Response
@@ -56,6 +67,7 @@ pub fn Resource::title(Self) -> String
 pub fn Resource::to_link(Self) -> String
 pub fn Resource::with_content_format(Self, Int32) -> Self
 pub fn Resource::with_interface(Self, String) -> Self
+pub fn Resource::with_methods(Self, Int32) -> Self
 pub fn Resource::with_observable(Self, Bool) -> Self
 pub fn Resource::with_title(Self, String) -> Self
 pub fn Resource::with_type(Self, String) -> Self

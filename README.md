@@ -34,7 +34,7 @@ CoAP 的难点几乎都不在收发字节，而在状态机：重传定时器该
 | `packages/oscore` | OSCORE 选项、密钥上下文、消息封装、重放窗口 | 否 |
 | 使用方 | 收字节、调 `handle` / `tick`、发字节 | 是 |
 
-收益是可验证性：本仓库 106 个测试全部不依赖网络，其中包含「丢包后重传」「分块乱序被拒」「订阅序号回绕」这类只有靠状态注入才能稳定复现的场景。
+收益是可验证性：本仓库 120 个测试全部不依赖网络，其中包含「丢包后重传」「分块乱序被拒」「订阅序号回绕」这类只有靠状态注入才能稳定复现的场景。
 
 生成式测试是其中一例：`packages/wire/generative_wbtest.mbt` 用固定种子随机构造 300 条报文，选项值长度只取 0/12/13/14/268/269 这些扩展字节的边界，校验「编码→解码→再编码」三步的字节完全一致。种子固定，失败可复现。
 
@@ -45,14 +45,45 @@ packages/wire         RFC 7252 §3      Code / CoapOption / Message 编解码
 packages/blockwise    RFC 7959         Block 选项、Block1 重组、Block2 切片
 packages/observe      RFC 7641         Observe 选项、序号新鲜度、订阅表
 packages/server       —               资源树、CoRE Link Format、分发规则
-packages/client       —               消息 ID / 令牌分配、重传、响应匹配
-packages/stream       RFC 8323         TCP 帧、CSM / Ping / Pong / Release / Abort
+packages/client       —               消息 ID / 令牌分配、重传、NSTART、响应与通知匹配
+packages/stream       RFC 8323         TCP 帧、CSM / Ping / Pong / Release / Abort、连接状态机
 packages/crypto       —                SHA-256、HMAC、HKDF、AES-128、AES-CCM
 packages/oscore       RFC 8613         OSCORE 选项、密钥派生、封装解封装、重放窗口
 cmd/demo              —               完整会话的报文轨迹演示
 ```
 
-依赖方向是单向的：`wire` 与 `crypto` 都没有内部依赖，`blockwise` / `observe` 只依赖 `wire`，`server` / `client` 组合前三者，其中 `server` 还借用 `crypto` 的 SHA-256 生成 ETag；`stream` 只依赖 `wire`，`oscore` 依赖 `wire` 与 `crypto`。`crypto` 不依赖 `wire`，因此可以被其他需要哈希或 AEAD 的项目单独引用。
+依赖方向是单向的：`wire` 与 `crypto` 都没有内部依赖，`blockwise` / `observe` 只依赖 `wire`；`server` 依赖 `wire` / `blockwise` / `observe`，并借用 `crypto` 的 SHA-256 生成 ETag；`client` 依赖 `wire` / `blockwise` / `observe`（订阅新鲜度判定复用同一份规则）；`stream` 只依赖 `wire`，`oscore` 依赖 `wire` 与 `crypto`。`crypto` 不依赖 `wire`，因此可以被其他需要哈希或 AEAD 的项目单独引用。
+
+## 标准依据
+
+只声明实现下面这些版本，章节号可以直接对照原文。表中没有列出的文档，不作为本库的符合性依据，也不做「看起来能用」的兼容。
+
+| 文档 | 版本 | 实现范围 |
+|---|---|---|
+| RFC 7252 | 2014-06 | §3 报文与选项编解码、§4.5 消息去重、§4.7 NSTART、§4.8 传输参数、§5.9.2 响应码（含 `4.05`）、§5.10.6 ETag、§5.10.8 条件请求、§7.2.1 链接格式的 `ct` 属性 |
+| RFC 7959 | 2016-08 | Block1 / Block2、NUM/M/SZX、`2.31 Continue`、`4.08` 与 `4.13` 重协商、Size1 / Size2 |
+| RFC 7641 | 2015-10 | §2 `Observe` 选项、§3.4 乱序判定（2^23 与 128 秒）、§3.6 两种取消方式（RST 与 `Observe: 1`）、§4.1 服务端注册表、`obs` 链接属性 |
+| RFC 6690 | 2012-10 | §4.1 通用查询过滤（`href` 与任意 link 参数，尾部 `*` 为前缀匹配）、`/.well-known/core`、链接格式语法 |
+| RFC 8323 | 2017-10 | §3.2 TCP 帧（13 / 269 / 65805 三段扩展长度）、§3.3 CSM 必须为首帧、§3.4 连接健康、§5.3 CSM 与选项、§5.4–5.6 Ping / Pong / Release / Abort；§6 BERT 不实现，见「明确不做」 |
+| RFC 8613 | 2019-07 | OSCORE 选项、密钥派生、请求与响应封装、重放窗口；附录 C 的 8 组官方向量 |
+
+## 生命周期与责任边界
+
+Sans-IO 意味着「什么时候发什么」必须由调用方驱动。分工如下，没有隐式行为：
+
+| 事项 | 本库负责 | 调用方负责 |
+|---|---|---|
+| UDP 重传 | `Client::tick(now)` 返回 `Retransmit` 或 `TimedOut`，退避按 §4.8 翻倍 | 按返回值重发；`TimedOut` 上报给应用 |
+| 空 ACK 之后的独立响应 | 保留交换 247 秒（EXCHANGE_LIFETIME），到期返回 `TimedOut` | 同上；这是对端「收下了但不再回答」的唯一反馈 |
+| CON 形式的响应 | `acknowledge(msg)` 生成空 ACK（无 Token、无选项、无载荷） | 收到 CON 响应后发出这个 ACK，否则服务端会重传 |
+| 并发上限 | NSTART=1 满时 `Client::request` 只建交换不发，`tick` 用 `Send` 放行 | 只在收到 `Send` / `Retransmit` 时写 socket |
+| 订阅新鲜度 | 按 RFC 7641 §3.4 丢弃乱序通知，返回 `Stale` | 只把 `Reply` 交给应用 |
+| 取消订阅 | `cancel_observe` 生成引用最后一条通知 Message ID 的 Reset，`deregister` 生成 `GET + Observe: 1` | 发出返回的报文 |
+| TCP 握手 | CSM 之前收到应用报文即判 `ProtocolViolation`，状态转 `Closing` | 收到后发 `abort_message` 并关闭连接 |
+| TCP 保活 | `ping_due(now)` 给出该发的 Ping，`health(now)` 给出 `Alive` / `Checking` / `Unresponsive` | 定时调用两者；`Unresponsive` 时断开并通知上层 |
+| 关闭 | `start_closing` / `close` 只记状态 | 发 `release()` / `abort_message()`，关闭 fd |
+
+一句话：**库不做计时也不做 I/O，把「该做什么」变成返回值；时钟、重发、断开由调用方执行。**
 
 ## 运行演示
 
@@ -60,7 +91,7 @@ cmd/demo              —               完整会话的报文轨迹演示
 moon run cmd/demo
 ```
 
-演示在一个进程内跑完七段真实会话，每段都打印线上字节：
+演示在一个进程内跑完九段真实会话，每段都打印线上字节：
 
 ```
 === 2. GET with a block-wise download of a 6 KiB representation ===
@@ -75,14 +106,18 @@ moon run cmd/demo
 === 4. Observe: register, then two notifications ===
 C->S CON mid=7 GET tok=00000007 path=/sensors/temp          | 4401000700000007605773656e736f72730474656d70
 S->C ACK mid=7 2.05 Content tok=00000007                    | 6445000700000007445887cf3f2060ff32312e352043
-S->C NON mid=28673 2.05 Content tok=00000007                | 54457001000000076101ff32322e352043
+S->C NON mid=28673 2.05 Content tok=00000007                | 5445700100000007610160ff32322e352043
 
-=== 7. OSCORE: the same request, encrypted end to end (RFC 8613) ===
+=== 7. TCP connection lifecycle: CSM first, then keepalive (RFC 8323) ===
+  idle 30 s -> ping token=0001 wire=02e20001
+  no pong for 10 s -> health=unresponsive, the caller aborts and closes
+
+=== 9. OSCORE: the same request, encrypted end to end (RFC 8613) ===
   outer wire : 44025d1f00003974920900ffae8e2d107f9f42e4cd82a219af9133734b2cb30892ce
   server read: CON mid=23839 GET tok=00003974 path=/sensors/temp payload=0B
 ```
 
-`cmd/demo` 覆盖发现、分块下载、分块上传、订阅、丢包重传、TCP 帧、OSCORE 七个场景，可直接录制为演示视频；完整输出见 [`docs/demo.txt`](docs/demo.txt)，上面这段就是从那个文件里摘的。
+`cmd/demo` 覆盖发现、分块下载、分块上传、订阅、丢包重传、TCP 帧、TCP 保活、CSM 违规、OSCORE 九个场景，可直接录制为演示视频；完整输出见 [`docs/demo.txt`](docs/demo.txt)，上面这段就是从那个文件里摘的。
 
 ## 实现要点
 
@@ -99,7 +134,7 @@ S->C NON mid=28673 2.05 Content tok=00000007                | 544570010000000761
 | Observe 序号 | 24 位回绕，按模 2^24 差的一半比较，并有 128 秒时钟豁免 | `observe/observe.mbt` |
 | 未知关键选项 | 奇数编号且不认识 → `4.02 Bad Option`；偶数编号是可选的，忽略即可 | `server/server.mbt` |
 | TCP 帧长 | Length 只统计「选项起点到载荷末尾」，不含 Code 与 Token | `stream/stream.mbt` |
-| 独立响应 | 空 ACK 停止重传但保留交换，真正的响应靠 Token 匹配 | `client/client.mbt` |
+| 独立响应 | 空 ACK 停止重传但保留交换，真正的响应靠 Token 匹配；CON 形式的独立响应必须回空 ACK，否则服务端重传到放弃 | `client/client.mbt` |
 | OSCORE nonce | 标识符右对齐在中间 7 字节、PIV 右对齐在末 5 字节，首字节是标识符长度 | `oscore/context.mbt` |
 | OSCORE 派生标签 | 规范写的是 `"Key"`（大写 K）与 `"IV"`；写成小写会得到一整套看似正常但互不兼容的密钥 | `oscore/context.mbt` |
 | COSE 类型字节 | `info` 里的 `"Key"` 是 CBOR 文本串（首字节 `0x63`），写成字节串（`0x43`）派生结果完全不同 | `oscore/cbor.mbt` |
@@ -110,6 +145,13 @@ S->C NON mid=28673 2.05 Content tok=00000007                | 544570010000000761
 | Size1 | 声明长度超过上限时在收第一块之前回 `4.13`，并回带可接受的上限 | `server/server.mbt` |
 | 发现过滤 | `?rt=` / `?if=` / `?ct=` / `?href=` 逐条匹配，尾部 `*` 是前缀匹配，未知属性不缩小结果 | `server/server.mbt` |
 | RST 取消订阅 | 通知被 Reset 时按「对端 + Token」摘除订阅，不依赖路径 | `observe/observe.mbt` |
+| 独立响应超时 | 空 ACK 只停止重传；交换再保留 247 秒，超时回 `TimedOut`，否则对端「收下但不回答」时调用方永远等不到结果 | `client/client.mbt` |
+| NSTART | 同一时刻只允许一个未确认的 CON，第二个请求先排队，由 `tick` 的 `Send` 放行 | `client/client.mbt` |
+| NON 不重传 | 非确认请求只在 247 秒后按超时结束，不进入重传循环；重传是 CON 专属行为（§4.3） | `client/client.mbt` |
+| 通知乱序 | 客户端用 24 位序号与 128 秒窗口判定新鲜度，旧的直接丢弃并回 `Stale`，不再交给应用 | `client/client.mbt` |
+| CSM 首帧 | TCP 上第一条不是 CSM 的应用报文即判违规，状态转 `Closing`；CSM 不能复活已失败的连接 | `stream/stream.mbt` |
+| TCP 保活 | 空闲 30 秒发 Ping，10 秒内无 Pong 判 `Unresponsive`，用于发现半开连接 | `stream/stream.mbt` |
+| 方法不允许 | 资源声明支持的方法集合，未声明的回 `4.05` 且处理函数不执行；默认只有 GET | `server/resource.mbt` |
 
 ## 测试
 
@@ -117,16 +159,16 @@ S->C NON mid=28673 2.05 Content tok=00000007                | 544570010000000761
 moon test
 ```
 
-当前 106 个测试，按包分布：
+当前 120 个测试，按包分布：
 
 | 包 | 测试数 | 覆盖内容 |
 |---|---|---|
 | `wire` | 15 | 规范字节向量、选项排序、扩展字节边界、六类拒绝路径、300 例生成式往返 |
 | `blockwise` | 12 | 块选项最小编码、600 字节分块上传、乱序/超大/超限拒绝、SZX 中途缩小 |
 | `observe` | 8 | 注册语义、序号回绕、128 秒窗口、订阅表增删改 |
-| `server` | 27 | 发现与过滤、未知资源、关键选项、分块收发、订阅与通知、重复 CON 去重、ETag 与条件请求、Size1 预检、RST 取消订阅 |
-| `client` | 9 | 参数表、令牌匹配、空 ACK、RST、退避与放弃 |
-| `stream` | 10 | Figure 5 向量、8/16 位扩展长度、拆包、多帧、CSM、Ping/Pong |
+| `server` | 28 | 发现与过滤、未知资源、关键选项、分块收发、订阅与通知、重复 CON 去重、ETag 与条件请求、Size1 预检、RST 取消订阅、4.05 方法不允许 |
+| `client` | 17 | 参数表、令牌匹配、空 ACK、RST、退避与放弃、247 秒独立响应超时、NSTART 排队、通知乱序丢弃、RST 与 `Observe: 1` 两种取消方式 |
+| `stream` | 15 | Figure 5 向量、8/16 位扩展长度、拆包、多帧、CSM 首帧违规、Ping/Pong 保活与失联、Release/Abort |
 | `crypto` | 13 | FIPS 180-4 摘要、RFC 4231 HMAC、RFC 5869 HKDF、FIPS 197 AES、CCM 往返与篡改拒绝 |
 | `oscore` | 12 | RFC 8613 附录 C 的 8 组官方向量、选项拒绝路径、重放窗口 |
 
@@ -137,6 +179,7 @@ moon test
 - **DTLS 1.2 承载**（RFC 7252 §9）：传输层安全应在 socket 层解决，本库不内置 DTLS 握手。
 - **组播**（RFC 7390）：需要 IGMP/MLD 与地址族支持，属于传输层职责。
 - **LwM2M 对象模型**：建立在 CoAP 之上的设备管理协议，独立选题。
+- **BERT（RFC 8323 §6，SZX 7）**：只在可靠传输上启用，且规范明确「声明支持也不强制使用」。本库不做隐式降级：收到 SZX 7 直接按 `BertNotSupported` 返回 `4.02`，而不是当成 SZX 6 继续解析。
 - **CoAP over WebSockets**：面向浏览器场景，当前生态需求不足。
 - **Class I 选项的完整性保护**：RFC 8613 §4.1.2 明确「目前没有定义任何 Class I 选项」，因此 `aad_array` 的 `options` 字段恒为空。若将来注册了 Class I 选项，`oscore/message.mbt` 的 AAD 构造需要补上这一项，本库不会静默降级。
 - **多上下文路由**：一个 `SecurityContext` 对应一对端点。`kid context` 的字段在编解码里已支持，但本库不维护「多个 context 按 kid 选择」的注册表，调用方需要自己按 kid 分派。
@@ -149,8 +192,10 @@ moon test
 | RFC 7252 消息与选项 | 完成 |
 | RFC 7959 分块传输 | 完成 |
 | RFC 7641 订阅通知 | 完成 |
-| RFC 8323 TCP 与信令 | 完成 |
+| RFC 8323 TCP 与信令 | 完成（§3–§5）；§6 BERT 不做 |
 | RFC 6690 资源发现 | 完成 |
+| RFC 7252 §4.7 NSTART 与 §4.8 传输参数 | 完成：重传退避、247 秒独立响应超时、单 CON 并发上限 |
+| RFC 8323 连接生命周期 | 完成：CSM 首帧、Ping 保活、`Unresponsive` 判定、Release/Abort |
 | RFC 8613 OSCORE | 完成：附录 C 的 8 组官方向量全部通过；限制见「明确不做」 |
 | OSCORE + Observe 通知链 | 完成：通知自带 PIV，不重复 kid（附录 C.8） |
 | 真实 UDP socket 适配器 | 待定，取决于 MoonBit 异步运行时成熟度 |

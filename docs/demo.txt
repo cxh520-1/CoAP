@@ -40,7 +40,20 @@ S->C ACK mid=8 2.05 Content tok=00000008 path=/ payload=6B         | 64450008000
   decoded: NON mid=0 GET tok=0a0b path=/sensors/temp payload=0B
   peer CSM: max-message-size=1152 block-wise=true
 
-=== 7. OSCORE: the same request, encrypted end to end (RFC 8613) ===
+=== 7. TCP connection lifecycle: CSM first, then keepalive (RFC 8323) ===
+  peer CSM: max-message-size=1152 block-wise=true
+  ready to carry requests: true
+  idle 30 s -> ping token=0001 wire=02e20001
+  health while the probe is out: checking
+  pong at +31.5 s -> health=alive
+  peer silent again -> ping token=0002
+  no pong for 10 s -> health=unresponsive, the caller aborts and closes
+
+=== 8. A message before the CSM is a protocol violation (RFC 8323 3.3) ===
+  rejected: first message must be a CSM, got 0.01
+  reply to send: NON mid=0 7.05 Abort tok= path=/ payload=29B
+
+=== 9. OSCORE: the same request, encrypted end to end (RFC 8613) ===
   outer line : CON mid=23839 POST tok=00003974 path=/ payload=22B
   outer wire : 44025d1f00003974920900ffae8e2d107f9f42e4cd82a219af9133734b2cb30892ce
   the GET method and the path are inside the ciphertext; the token and the class U options stay visible

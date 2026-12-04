@@ -10,11 +10,24 @@ pub struct Parameters {
   ack_random_factor_percent : Int32
   /// Number of retransmissions of a confirmable message (MAX_RETRANSMIT, 4).
   max_retransmit : Int32
+  /// How long an acknowledged exchange stays open waiting for the separate
+  /// response (EXCHANGE_LIFETIME, 247 s).  RFC 7252 section 4.8.2 derives it
+  /// from MAX_TRANSMIT_WAIT, MAX_LATENCY and PROCESSING_DELAY.
+  exchange_lifetime : Int32
+  /// Simultaneous outstanding confirmable interactions to one peer
+  /// (NSTART, 1).  RFC 7252 section 4.7 makes this a hard limit, not advice.
+  nstart : Int32
 }
 
 ///|
 pub fn Parameters::default() -> Parameters {
-  { ack_timeout: 2000, ack_random_factor_percent: 150, max_retransmit: 4, }
+  {
+    ack_timeout: 2000,
+    ack_random_factor_percent: 150,
+    max_retransmit: 4,
+    exchange_lifetime: 247000,
+    nstart: 1,
+  }
 }
 
 ///|
@@ -51,6 +64,17 @@ pub struct Exchange {
   mut deadline : Int32
   mut acked : Bool
   mut observing : Bool
+  /// Waiting for a free NSTART slot; the message has been built but not sent.
+  mut deferred : Bool
+  /// Last Observe sequence number accepted, or -1 before the first
+  /// notification.  RFC 7641 section 3.4 needs it to drop reordered
+  /// notifications.
+  mut last_seq : Int32
+  /// Arrival time of that notification, in seconds.
+  mut last_time : Int32
+  /// Message id of the most recent notification, or -1.  A Reset that cancels
+  /// the observation has to quote it (RFC 7641 section 3.6).
+  mut notify_mid : Int32
 }
 
 ///|
@@ -84,6 +108,26 @@ pub fn Exchange::is_acked(self : Exchange) -> Bool {
 }
 
 ///|
+pub fn Exchange::is_observing(self : Exchange) -> Bool {
+  self.observing
+}
+
+///|
+pub fn Exchange::is_deferred(self : Exchange) -> Bool {
+  self.deferred
+}
+
+///|
+pub fn Exchange::last_sequence(self : Exchange) -> Int32 {
+  self.last_seq
+}
+
+///|
+pub fn Exchange::notify_mid(self : Exchange) -> Int32 {
+  self.notify_mid
+}
+
+///|
 /// Arm the next retransmission: double the timeout and move the deadline.
 pub fn Exchange::reschedule(self : Exchange, now : Int32) -> Unit {
   self.attempt = self.attempt + 1
@@ -92,10 +136,17 @@ pub fn Exchange::reschedule(self : Exchange, now : Int32) -> Unit {
 }
 
 ///|
-/// Remember that the peer acknowledged this exchange; retransmission stops but
-/// the exchange stays registered while it waits for the separate response.
-pub fn Exchange::mark_acked(self : Exchange) -> Unit {
+/// Remember that the peer acknowledged this exchange; retransmission stops and
+/// the exchange is kept for at most EXCHANGE_LIFETIME while it waits for the
+/// separate response.  Without that deadline an acknowledged-but-silent peer
+/// would keep the exchange (and the caller's pending counter) alive forever.
+pub fn Exchange::mark_acked(
+  self : Exchange,
+  now : Int32,
+  exchange_lifetime : Int32,
+) -> Unit {
   self.acked = true
+  self.deadline = now + exchange_lifetime
 }
 
 ///|
@@ -106,11 +157,52 @@ pub fn Exchange::mark_observing(self : Exchange) -> Unit {
 }
 
 ///|
+/// Hand the exchange its NSTART slot: it is sent now, with a fresh timer.
+pub fn Exchange::release_slot(self : Exchange, now : Int32) -> Unit {
+  self.deferred = false
+  self.attempt = 0
+  self.deadline = now + self.timeout
+}
+
+///|
+/// Record the message id of a notification so a later Reset can quote it.
+pub fn Exchange::note_notification(self : Exchange, message_id : Int32) -> Unit {
+  self.notify_mid = message_id
+}
+
+///|
+/// Apply the reordering rule of RFC 7641 section 3.4 to one notification.
+///
+/// Returns `true` when the notification is fresh and has been accepted as the
+/// new reference point; `false` means it arrived out of order and must be
+/// dropped without reaching the application.
+pub fn Exchange::accept_sequence(
+  self : Exchange,
+  value : Int32,
+  seconds : Int32,
+) -> Bool {
+  if self.last_seq < 0 {
+    self.last_seq = value
+    self.last_time = seconds
+    return true
+  }
+  if @observe.is_newer(self.last_seq, self.last_time, value, seconds) {
+    self.last_seq = value
+    self.last_time = seconds
+    return true
+  }
+  false
+}
+
+///|
 /// What the client should do after a tick or after an incoming message.
 pub(all) enum ClientAction {
+  /// Send this message for the first time: it waited for an NSTART slot.
+  Send(@wire.Message)
   /// Put this message on the wire again, unchanged.
   Retransmit(@wire.Message)
-  /// The exchange exhausted its retransmissions; the token identifies it.
+  /// The exchange exhausted its retransmissions or its exchange lifetime; the
+  /// token identifies it.
   TimedOut(Bytes)
 }
 
@@ -120,6 +212,9 @@ pub(all) enum ClientAction {
 pub(all) enum ClientEvent {
   /// A response whose token matches a pending request.
   Reply(@wire.Message)
+  /// A notification older than the one already delivered, dropped per
+  /// RFC 7641 section 3.4.
+  Stale
   /// An empty ACK: the peer is working on a separate response.
   Acknowledged
   /// A reset, which cancels the exchange.
@@ -129,12 +224,13 @@ pub(all) enum ClientEvent {
 }
 
 ///|
-/// The client side of CoAP: message id and token allocation, retransmission
-/// scheduling, and response matching.
+/// The client side of CoAP: message id and token allocation, NSTART slot
+/// accounting, retransmission scheduling, and response matching.
 ///
 /// It is Sans-IO in the same way as the server: `request` produces a message,
-/// `tick` produces retransmissions, `on_message` consumes what arrived.  A
-/// transport only has to move bytes and call these three functions.
+/// `tick` tells you when to send or resend it, `on_message` consumes what
+/// arrived.  A transport only has to move bytes and call these three
+/// functions.
 pub struct Client {
   params : Parameters
   mut next_mid : Int32
@@ -163,9 +259,29 @@ pub fn Client::parameters(self : Client) -> Parameters {
 }
 
 ///|
-/// Number of exchanges that are still waiting for a response.
+/// Number of exchanges that are still waiting for a response, including the
+/// ones queued for an NSTART slot.
 pub fn Client::pending(self : Client) -> Int32 {
   self.exchanges.length().to_int()
+}
+
+///|
+/// Confirmable exchanges that hold an NSTART slot right now.
+pub fn Client::in_flight(self : Client) -> Int32 {
+  self.count_in_flight()
+}
+
+///|
+fn Client::count_in_flight(self : Client) -> Int32 {
+  let mut n = 0
+  for exchange in self.exchanges {
+    if exchange.message().typ() == @wire.Con &&
+      !exchange.is_acked() &&
+      !exchange.is_deferred() {
+      n = n + 1
+    }
+  }
+  n
 }
 
 ///|
@@ -180,7 +296,12 @@ fn initial_timeout(params : Parameters, message_id : Int32) -> Int32 {
 
 ///|
 /// Build a request, allocate its message id and token, and register the
-/// exchange.  The returned message is ready to send at time `now`.
+/// exchange.
+///
+/// A confirmable request only becomes sendable when an NSTART slot is free:
+/// if one is already in flight, the exchange is queued and `tick` reports it
+/// with `Send` once the slot is released (RFC 7252 section 4.7).  Non
+/// confirmable requests are never queued.
 pub fn Client::request(
   self : Client,
   typ : @wire.MsgType,
@@ -192,14 +313,27 @@ pub fn Client::request(
   self.next_mid = (self.next_mid + 1) % 0x10000
   let token = self.allocate_token()
   let message = @wire.Message::new(typ, code, mid, token).set_uri_path(path)
+  let timeout = initial_timeout(self.params, mid)
+  let deferred = typ == @wire.Con &&
+    self.count_in_flight() >= self.params.nstart
   self.exchanges.push({
     message,
     token,
     attempt: 0,
-    timeout: initial_timeout(self.params, mid),
-    deadline: now + initial_timeout(self.params, mid),
+    timeout,
+    // A Non-confirmable request is never retransmitted (RFC 7252 section
+    // 4.3), so its only deadline is how long a response may take at all.
+    deadline: if typ == @wire.Con {
+      now + timeout
+    } else {
+      now + self.params.exchange_lifetime
+    },
     acked: false,
     observing: false,
+    deferred,
+    last_seq: -1,
+    last_time: 0,
+    notify_mid: -1,
   })
   message
 }
@@ -238,6 +372,95 @@ pub fn Client::observe(
 }
 
 ///|
+/// Stop an observation the cheap way: a Reset that quotes the message id of
+/// the last notification, with the subscription forgotten immediately
+/// (RFC 7641 section 3.6).  Returns `None` when the token is not observed.
+pub fn Client::cancel_observe(self : Client, token : Bytes) -> @wire.Message? {
+  for i in 0..<self.exchanges.length().to_int() {
+    if self.exchanges[i].token() == token && self.exchanges[i].is_observing() {
+      let mid = if self.exchanges[i].notify_mid() >= 0 {
+        self.exchanges[i].notify_mid()
+      } else {
+        self.exchanges[i].message().message_id()
+      }
+      self.remove(i)
+      // A Reset is an empty message: no token, no options, no payload.
+      return Some(
+        @wire.Message::new(@wire.Rst, @wire.Code::empty_message(), mid, b""),
+      )
+    }
+  }
+  None
+}
+
+///|
+/// Explicit deregistration: a GET for the same path with the same token and
+/// `Observe: 1` (RFC 7641 section 3.6).  Unlike `cancel_observe` this exchange
+/// still produces a response, so the caller learns the final representation.
+pub fn Client::deregister(
+  self : Client,
+  path : String,
+  token : Bytes,
+  now : Int32,
+) -> @wire.Message {
+  // Forget the observation first: the new exchange replaces it, and the
+  // response to the deregistration retires itself as usual.
+  let kept : Array[Exchange] = []
+  for exchange in self.exchanges {
+    if !(exchange.token() == token && exchange.is_observing()) {
+      kept.push(exchange)
+    }
+  }
+  self.exchanges = kept
+  let mid = self.next_mid
+  self.next_mid = (self.next_mid + 1) % 0x10000
+  let message = @wire.Message::new(@wire.Con, @wire.Code::get(), mid, token)
+    .set_uri_path(path)
+    .add_option(@wire.CoapOption::uint(@wire.OPT_OBSERVE, 1))
+  let timeout = initial_timeout(self.params, mid)
+  let deferred = self.count_in_flight() >= self.params.nstart
+  self.exchanges.push({
+    message,
+    token,
+    attempt: 0,
+    timeout,
+    deadline: now + timeout,
+    acked: false,
+    observing: false,
+    deferred,
+    last_seq: -1,
+    last_time: 0,
+    notify_mid: -1,
+  })
+  message
+}
+
+///|
+/// The empty ACK that acknowledges a confirmable response (RFC 7252 section
+/// 5.2.2).  A separate response may be confirmable, and a client that never
+/// acknowledges it makes the server retransmit until it gives up.
+///
+/// Returns `None` for ACK and NON messages, which need no acknowledgement.
+///
+/// Call it for every confirmable response, including one that `on_message`
+/// reported as `Unmatched`: a retransmitted separate response whose ACK was
+/// lost must still be acknowledged, or the server keeps resending it.
+pub fn Client::acknowledge(msg : @wire.Message) -> @wire.Message? {
+  if msg.typ() != @wire.Con {
+    return None
+  }
+  // An empty message: no token, no options, no payload.
+  Some(
+    @wire.Message::new(
+      @wire.Ack,
+      @wire.Code::empty_message(),
+      msg.message_id(),
+      b"",
+    ),
+  )
+}
+
+///|
 /// Add a Block2 option to a request so it fetches one specific block.
 pub fn Client::with_block2(
   request : @wire.Message,
@@ -250,15 +473,41 @@ pub fn Client::with_block2(
 }
 
 ///|
-/// Drive the retransmission timers: every exchange whose deadline passed is
-/// either resent or reported as timed out.
+/// Drive the timers: queued requests get a slot, due exchanges are resent or
+/// reported as timed out.
+///
+/// Two deadlines expire here.  A confirmable request that was never
+/// acknowledged dies after MAX_RETRANSMIT retransmissions (MAX_TRANSMIT_WAIT,
+/// 93 s).  A request that was acknowledged but never answered dies after
+/// EXCHANGE_LIFETIME (247 s), which is the only feedback a caller gets when
+/// the peer accepts the request and then goes silent.
 pub fn Client::tick(self : Client, now : Int32) -> Array[ClientAction] {
   let actions : Array[ClientAction] = []
   let kept : Array[Exchange] = []
   for i in 0..<self.exchanges.length().to_int() {
     let exchange = self.exchanges[i]
-    if exchange.deadline() > now || exchange.is_acked() {
+    if exchange.is_deferred() {
       kept.push(exchange)
+      continue
+    }
+    if exchange.deadline() > now {
+      kept.push(exchange)
+      continue
+    }
+    if exchange.is_acked() {
+      if exchange.is_observing() {
+        // An observation has no deadline: notifications may be hours apart.
+        kept.push(exchange)
+        continue
+      }
+      // Acknowledged, then silent for a whole EXCHANGE_LIFETIME.
+      actions.push(TimedOut(exchange.token()))
+      continue
+    }
+    if exchange.message().typ() != @wire.Con {
+      // RFC 7252 section 4.3: a Non-confirmable message is never resent; a
+      // missing response is reported once the exchange lifetime is over.
+      actions.push(TimedOut(exchange.token()))
       continue
     }
     if exchange.attempt() >= self.params.max_retransmit {
@@ -270,13 +519,31 @@ pub fn Client::tick(self : Client, now : Int32) -> Array[ClientAction] {
     kept.push(exchange)
   }
   self.exchanges = kept
+  // Queued requests are released after the expiry pass, so a slot freed by a
+  // timeout is usable in the same tick.
+  let released : Array[Exchange] = []
+  let mut in_flight = self.count_in_flight()
+  for exchange in self.exchanges {
+    if exchange.is_deferred() && in_flight < self.params.nstart {
+      exchange.release_slot(now)
+      in_flight = in_flight + 1
+      actions.push(Send(exchange.message()))
+    }
+    released.push(exchange)
+  }
+  self.exchanges = released
   actions
 }
 
 ///|
-/// Feed an incoming message.  Matching is done on the token for responses and
-/// on the message id for ACK/RST, exactly as RFC 7252 section 5.3.2 prescribes.
-pub fn Client::on_message(self : Client, msg : @wire.Message) -> ClientEvent {
+/// Feed an incoming message at time `now`.  Matching is done on the token for
+/// responses and on the message id for ACK/RST, exactly as RFC 7252 section
+/// 5.3.2 prescribes.
+pub fn Client::on_message(
+  self : Client,
+  msg : @wire.Message,
+  now : Int32,
+) -> ClientEvent {
   match msg.typ() {
     @wire.Rst => {
       let index = self.index_of_mid(msg.message_id())
@@ -290,35 +557,50 @@ pub fn Client::on_message(self : Client, msg : @wire.Message) -> ClientEvent {
     }
     @wire.Ack => {
       if !msg.code().is_empty() {
-        return self.match_response(msg)
+        return self.match_response(msg, now)
       }
       match self.index_of_mid(msg.message_id()) {
         Some(i) => {
-          self.exchanges[i].mark_acked()
+          self.exchanges[i].mark_acked(now, self.params.exchange_lifetime)
           Acknowledged
         }
         None => Unmatched
       }
     }
-    @wire.Con | @wire.Non => self.match_response(msg)
+    @wire.Con | @wire.Non => self.match_response(msg, now)
   }
 }
 
 ///|
 /// Match a response on its token.  Non-observing exchanges are retired as soon
-/// as the response arrives; observing ones stay registered.
-fn Client::match_response(self : Client, msg : @wire.Message) -> ClientEvent {
+/// as the response arrives; observing ones stay registered and their
+/// notifications are filtered for reordering.
+fn Client::match_response(
+  self : Client,
+  msg : @wire.Message,
+  now : Int32,
+) -> ClientEvent {
   let token = msg.token()
   for i in 0..<self.exchanges.length().to_int() {
     if self.exchanges[i].token() == token {
-      if self.exchanges[i].observing {
-        // Keep observing, but a response proves the peer answered, so stop
-        // retransmitting the request.
-        self.exchanges[i].mark_acked()
+      if self.exchanges[i].is_observing() {
+        // A response proves the peer answered, so stop retransmitting, but
+        // keep the exchange for later notifications.
+        self.exchanges[i].mark_acked(now, self.params.exchange_lifetime)
+        self.exchanges[i].note_notification(msg.message_id())
+        match @observe.observe_value(msg) {
+          Some(value) => {
+            if self.exchanges[i].accept_sequence(value, now / 1000) {
+              return Reply(msg)
+            }
+            return Stale
+          }
+          None => return Reply(msg)
+        }
       } else {
         self.remove(i)
+        return Reply(msg)
       }
-      return Reply(msg)
     }
   }
   Unmatched

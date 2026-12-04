@@ -247,6 +247,51 @@ pub fn abort_message(diagnostic : String) -> @wire.Message {
 }
 
 ///|
+
+///|
+/// Where a connection is in its life.  RFC 8323 section 3.3 makes the CSM the
+/// first message of each direction, so a connection is not usable before that
+/// exchange happened.
+#derive(Eq, Debug)
+pub(all) enum ConnState {
+  /// The peer's CSM has not arrived yet: application messages would violate
+  /// the protocol.
+  Connecting
+  /// Both capabilities were exchanged; requests and responses may flow.
+  Active
+  /// A Release was sent or received: the connection is draining.
+  Closing
+  /// The connection is gone, either after an Abort or after a local close.
+  Closed
+}
+
+///|
+/// Whether the peer is still there.  TCP can stay open for a long time after
+/// the other end stopped answering, so liveness has to be probed at the CoAP
+/// signalling layer rather than inferred from the socket.
+#derive(Eq, Debug)
+pub(all) enum Health {
+  /// Something arrived recently, or a Pong just completed a probe.
+  Alive
+  /// A Ping is outstanding and still inside PONG_TIMEOUT.
+  Checking
+  /// A Ping was not answered in time: treat the connection as half-open.
+  Unresponsive
+  /// The connection is already closed.
+  Closed
+}
+
+///|
+/// Idle time after which the endpoint probes the peer with a Ping.  RFC 8323
+/// section 3.4 leaves the interval to the implementation; 30 s is short enough
+/// to notice a dead peer before most application timeouts fire.
+pub const PING_INTERVAL : Int32 = 30000
+
+///|
+/// How long a Pong may take before the connection counts as unresponsive.
+pub const PONG_TIMEOUT : Int32 = 10000
+
+///|
 /// What a message means on an established connection.
 pub(all) enum StreamEvent {
   /// A request for the application.
@@ -264,14 +309,25 @@ pub(all) enum StreamEvent {
   Release
   /// The peer aborted; the payload is the diagnostic text.
   Abort(String)
+  /// A message arrived before the peer's CSM.  RFC 8323 section 3.3 requires
+  /// the connection to be aborted; the state is already `Closing`.
+  ProtocolViolation(String)
+  /// A message arrived after the connection was closed.
+  Closed
 }
 
 ///|
-/// Connection-level state: whether the peer's CSM arrived, and what it said.
+/// Connection-level state: the handshake, the peer's capabilities, and the
+/// liveness probe.
 pub struct Connection {
   mut csm_received : Bool
   mut remote_max_size : Int32
   mut remote_block_wise : Bool
+  mut state : ConnState
+  mut last_rx : Int32
+  /// When the outstanding Ping was sent, or -1 when no probe is in flight.
+  mut ping_sent_at : Int32
+  mut ping_counter : Int32
 }
 
 ///|
@@ -280,6 +336,10 @@ pub fn Connection::new() -> Connection {
     csm_received: false,
     remote_max_size: DEFAULT_MAX_MESSAGE_SIZE,
     remote_block_wise: false,
+    state: Connecting,
+    last_rx: 0,
+    ping_sent_at: -1,
+    ping_counter: 0,
   }
 }
 
@@ -299,6 +359,11 @@ pub fn Connection::csm_received(self : Connection) -> Bool {
 }
 
 ///|
+pub fn Connection::state(self : Connection) -> ConnState {
+  self.state
+}
+
+///|
 pub fn Connection::remote_max_size(self : Connection) -> Int32 {
   self.remote_max_size
 }
@@ -309,13 +374,46 @@ pub fn Connection::remote_block_wise(self : Connection) -> Bool {
 }
 
 ///|
-/// Classify an incoming message and update the connection state.
+/// True once application messages may be sent.
+pub fn Connection::is_ready(self : Connection) -> Bool {
+  self.state == Active
+}
+
+///|
+/// Classify an incoming message at time `now` and update the connection state.
+///
+/// The first message from the peer must be a CSM (or an Abort, which is
+/// allowed while the handshake has not finished).  Anything else is a
+/// violation and puts the connection into `Closing`, so the caller answers with
+/// `abort_message` and stops.
 pub fn Connection::on_message(
   self : Connection,
   msg : @wire.Message,
+  now : Int32,
 ) -> StreamEvent {
-  if msg.code().bits() == @wire.Code::csm().bits() {
+  if self.state == Closed {
+    return Closed
+  }
+  let bits = msg.code().bits()
+  let is_csm = bits == @wire.Code::csm().bits()
+  if !self.csm_received &&
+    !is_csm &&
+    bits != @wire.Code::abort().bits() &&
+    bits != @wire.Code::release().bits() {
+    self.state = Closing
+    return ProtocolViolation(
+      "first message must be a CSM, got \{msg.code().to_dotted()}",
+    )
+  }
+  self.last_rx = now
+  if is_csm {
+    if self.state == Closing {
+      // The handshake already failed (or a Release started a shutdown); a CSM
+      // does not resurrect the connection.
+      return Closed
+    }
     self.csm_received = true
+    self.state = Active
     match msg.uint_option(CSM_MAX_MESSAGE_SIZE) {
       Some(size) => self.remote_max_size = size
       None => ()
@@ -323,20 +421,84 @@ pub fn Connection::on_message(
     self.remote_block_wise = msg.has_option(CSM_BLOCK_WISE_TRANSFER)
     return PeerCsm(self.remote_max_size, self.remote_block_wise)
   }
-  if msg.code().bits() == @wire.Code::ping().bits() {
+  if bits == @wire.Code::ping().bits() {
     return Ping(msg.token())
   }
-  if msg.code().bits() == @wire.Code::pong().bits() {
+  if bits == @wire.Code::pong().bits() {
+    // The probe completed: liveness is proven for another interval.
+    self.ping_sent_at = -1
     return Pong(msg.token())
   }
-  if msg.code().bits() == @wire.Code::release().bits() {
+  if bits == @wire.Code::release().bits() {
+    self.state = Closing
     return Release
   }
-  if msg.code().bits() == @wire.Code::abort().bits() {
+  if bits == @wire.Code::abort().bits() {
+    self.state = Closed
     return Abort(@wire.bytes_text(msg.payload()))
   }
   if msg.code().is_request() {
     return Request(msg)
   }
   Response(msg)
+}
+
+///|
+/// A Ping to send now, or `None` when the peer has been active recently or a
+/// probe is still in flight.  Only one probe is outstanding at a time, which
+/// keeps a slow peer from accumulating Pings.
+pub fn Connection::ping_due(self : Connection, now : Int32) -> @wire.Message? {
+  if self.state != Active {
+    return None
+  }
+  if self.ping_sent_at >= 0 {
+    return None
+  }
+  if now - self.last_rx < PING_INTERVAL {
+    return None
+  }
+  self.ping_counter = (self.ping_counter + 1) % 0x10000
+  let token = Bytes::from_array([
+    @wire.int_byte(self.ping_counter >> 8),
+    @wire.int_byte(self.ping_counter),
+  ])
+  self.ping_sent_at = now
+  Some(ping(token))
+}
+
+///|
+/// Current liveness of the connection at time `now`.
+///
+/// `Unresponsive` is the feedback a caller needs: the TCP socket may still
+/// look healthy, but the peer stopped answering Pings, so the connection should
+/// be aborted and torn down.  Deciding to do that is the caller's job; this
+/// library never closes a socket it does not own.
+pub fn Connection::health(self : Connection, now : Int32) -> Health {
+  if self.state == Closed {
+    return Closed
+  }
+  if self.state == Closing {
+    return Checking
+  }
+  if self.ping_sent_at >= 0 {
+    if now - self.ping_sent_at >= PONG_TIMEOUT {
+      return Unresponsive
+    }
+    return Checking
+  }
+  Alive
+}
+
+///|
+/// Start an orderly shutdown: send `release()` and stop starting new requests.
+pub fn Connection::start_closing(self : Connection) -> Unit {
+  if self.state == Active {
+    self.state = Closing
+  }
+}
+
+///|
+/// Mark the connection as gone, e.g. after the socket reported an error.
+pub fn Connection::close(self : Connection) -> Unit {
+  self.state = Closed
 }

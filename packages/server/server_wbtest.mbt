@@ -21,7 +21,8 @@ fn demo_server() -> Server {
       Response::text("received \{req.payload().length().to_int()} bytes")
     })
     .with_title("Upload target")
-    .with_type("text"),
+    .with_type("text")
+    .with_methods(METHOD_GET | METHOD_PUT),
   )
   server.add(
     Resource::new("/blob", fn(_req) {
@@ -292,7 +293,7 @@ test "a retransmitted CON is answered from the cache and runs the handler once" 
     Resource::new("/counter", fn(_req) {
       calls = calls + 1
       Response::text("call \{calls}")
-    }),
+    }).with_methods(METHOD_GET | METHOD_PUT),
   )
   let request = @wire.Message::new(
       @wire.Con,
@@ -367,7 +368,7 @@ test "If-Match with a stale tag is a 4.12 and the handler never runs" {
         writes = writes + 1
       }
       Response::text("ok")
-    }),
+    }).with_methods(METHOD_GET | METHOD_PUT),
   )
   let stale = @wire.Message::new(@wire.Con, @wire.Code::put(), 0x7201, b"\x21")
     .set_uri_path("/config")
@@ -574,4 +575,46 @@ test "the discovery document can be validated with its own ETag" {
     .unwrap()
   assert_eq(second.code().to_dotted(), "2.03")
   assert_eq(second.payload().length().to_int(), 0)
+}
+
+///|
+test "a method the resource does not implement is 4.05 and the handler never runs" {
+  let server = Server::new()
+  let mut calls = 0
+  server.add(
+    Resource::new("/sensors/temp", fn(_req) {
+      calls = calls + 1
+      Response::text("21.5 C")
+    }),
+  )
+  // DELETE is not in the default method set (GET only).
+  let delete = @wire.Message::new(
+    @wire.Con,
+    @wire.Code::delete(),
+    0x5001,
+    b"\x01",
+  ).set_uri_path("/sensors/temp")
+  let reply = server.handle("peer:1", delete).unwrap()
+  assert_eq(reply.code().to_dotted(), "4.05")
+  assert_eq(calls, 0)
+  // POST is not implemented either, even with a body attached.
+  let post = @wire.Message::new(@wire.Con, @wire.Code::post(), 0x5002, b"\x02")
+    .set_uri_path("/sensors/temp")
+    .with_payload(@utf8.encode("x"))
+  assert_eq(server.handle("peer:1", post).unwrap().code().to_dotted(), "4.05")
+  assert_eq(calls, 0)
+  // GET still works, so the rejection was about the method and nothing else.
+  let get = server.handle("peer:1", get_request("/sensors/temp")).unwrap()
+  assert_eq(get.code().to_dotted(), "2.05")
+  assert_eq(calls, 1)
+  // Declaring PUT makes the same resource accept a write.
+  server.add(
+    Resource::new("/sensors/temp", fn(_req) {
+      Response::new(@wire.Code::changed())
+    }).with_methods(METHOD_PUT),
+  )
+  let put = @wire.Message::new(@wire.Con, @wire.Code::put(), 0x5003, b"\x03")
+    .set_uri_path("/sensors/temp")
+    .with_payload(@utf8.encode("v2"))
+  assert_eq(server.handle("peer:1", put).unwrap().code().to_dotted(), "2.04")
 }

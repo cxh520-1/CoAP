@@ -159,7 +159,9 @@ pub(all) enum BlockError {
   SzxTooSmall(Int32, Int32)
   /// 4.13: the payload is larger than the declared block size.
   PayloadTooLarge(Int32, Int32)
-  /// 4.02: SZX 7 (BERT) requires a reliable transport.
+  /// 4.02: SZX 7 (BERT) is defined for reliable transports by RFC 8323
+  /// section 6 but is not implemented here; the option is rejected on both
+  /// transports instead of being silently read as SZX 6.
   BertNotSupported
   /// 4.02: the option value does not fit in three bytes.
   BlockValueTooLong(Int32)
@@ -175,7 +177,7 @@ pub impl Show for BlockError with fn to_string(self) {
       "block size class \{requested} is larger than \{supported}"
     PayloadTooLarge(got, allowed) =>
       "block carries \{got} bytes, at most \{allowed} allowed"
-    BertNotSupported => "SZX 7 (BERT) is only valid on reliable transports"
+    BertNotSupported => "SZX 7 (BERT) is not implemented"
     BlockValueTooLong(bytes) =>
       "block option is \{bytes} bytes, at most 3 allowed"
     BlockNumberTooLarge(num) => "block number \{num} exceeds 2^20-1"

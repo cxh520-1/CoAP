@@ -408,6 +408,18 @@ fn Server::respond(
         Response::error(@wire.Code::not_found(), "no resource at \{path}"),
       )
   }
+  // RFC 7252 section 5.9.2: a method the resource does not implement is
+  // answered 4.05 before anything is buffered and before the handler runs, so
+  // a DELETE cannot be mistaken for a read just because the handler ignores
+  // the method.
+  if !resource.allows(msg.code().bits()) {
+    return Some(
+      Response::error(
+        @wire.Code::method_not_allowed(),
+        "method not allowed on \{path}",
+      ),
+    )
+  }
   // RFC 7959 section 2.9.3: a Size1 above what this endpoint accepts is
   // rejected before the first fragment is stored, and the 4.13 reply tells the
   // client the largest body that would be accepted.
