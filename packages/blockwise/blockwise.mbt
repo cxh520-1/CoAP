@@ -20,6 +20,7 @@ pub const MAX_SZX : Int32 = 6
 pub const MIN_SZX : Int32 = 0
 
 ///|
+/// Builds a block descriptor.  The arguments are not validated here; a SZX of 7 is rejected when the value is encoded or decoded.
 pub fn Block::new(num : Int32, more : Bool, szx : Int32) -> Block {
   { num, more, szx, }
 }
@@ -35,16 +36,19 @@ pub fn Block::whole(size : Int32) -> Block {
 }
 
 ///|
+/// Block number within the representation.  The byte offset is `num * size`.
 pub fn Block::num(self : Block) -> Int32 {
   self.num
 }
 
 ///|
+/// The M flag: true when at least one more block follows.
 pub fn Block::more(self : Block) -> Bool {
   self.more
 }
 
 ///|
+/// The size class, 0 through 6; the block carries `2^(szx + 4)` bytes.
 pub fn Block::szx(self : Block) -> Int32 {
   self.szx
 }
@@ -69,16 +73,19 @@ pub fn Block::ack(self : Block) -> Block {
 }
 
 ///|
+/// A copy with a different block number.
 pub fn Block::with_num(self : Block, num : Int32) -> Block {
   { num, more: self.more, szx: self.szx, }
 }
 
 ///|
+/// A copy with a different M flag.
 pub fn Block::with_more(self : Block, more : Bool) -> Block {
   { num: self.num, more, szx: self.szx, }
 }
 
 ///|
+/// A copy with a different size class.
 pub fn Block::with_szx(self : Block, szx : Int32) -> Block {
   { num: self.num, more: self.more, szx, }
 }
@@ -143,6 +150,7 @@ pub fn Block::from_message(
 }
 
 ///|
+/// Renders as `block(num=..., more=..., szx=..., size=...)`, the form used in test failure messages.
 pub impl Show for Block with fn to_string(self) {
   "block(num=\{self.num}, more=\{self.more}, szx=\{self.szx}, size=\{self.size()})"
 }
@@ -170,6 +178,7 @@ pub(all) enum BlockError {
 }
 
 ///|
+/// Renders as `block(num=..., more=..., szx=..., size=...)`, the form used in test failure messages.
 pub impl Show for BlockError with fn to_string(self) {
   match self {
     UnexpectedBlock(expected, got) => "expected block \{expected}, got \{got}"
@@ -215,6 +224,7 @@ pub fn Block1Assembler::new(szx : Int32, max_body : Int32) -> Block1Assembler {
 }
 
 ///|
+/// The size class this upload is currently using, which may be smaller than the one the client first asked for.
 pub fn Block1Assembler::szx(self : Block1Assembler) -> Int32 {
   self.szx
 }
@@ -284,11 +294,13 @@ pub struct Block2Slice {
 }
 
 ///|
+/// The bytes of this block.
 pub fn Block2Slice::payload(self : Block2Slice) -> Bytes {
   self.payload
 }
 
 ///|
+/// The block descriptor, including the size class actually used.
 pub fn Block2Slice::block(self : Block2Slice) -> Block {
   self.block
 }

@@ -15,5 +15,6 @@
 .vscode/
 *.swp
 
-# Generated interface files, rebuilt by `moon check`
-*.generated.mbti
+# `pkg.generated.mbti` files are tracked on purpose: they are the package's
+# public API surface and reviewers read them without running the toolchain.
+

@@ -1,0 +1,54 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cxh520-1/coap/packages/crypto"
+
+// Values
+pub fn cat(Bytes, Bytes) -> Bytes
+
+pub fn ccm_open(Bytes, Bytes, Bytes, Bytes, Int32) -> Bytes?
+
+pub fn ccm_seal(Bytes, Bytes, Bytes, Bytes, Int32) -> Bytes
+
+pub fn cut(Bytes, Int32, Int32) -> Bytes
+
+pub fn hex_bytes(String) -> Bytes
+
+pub fn hkdf(Bytes, Bytes, Bytes, Int32) -> Bytes
+
+pub fn hkdf_expand(Bytes, Bytes, Int32) -> Bytes
+
+pub fn hkdf_extract(Bytes, Bytes) -> Bytes
+
+pub fn hmac_sha256(Bytes, Bytes) -> Bytes
+
+pub fn repeat(Byte, Int32) -> Bytes
+
+pub fn same(Bytes, Bytes) -> Bool
+
+pub fn sha256(Bytes) -> Bytes
+
+pub fn xor(Bytes, Bytes) -> Bytes
+
+// Errors
+
+// Types and methods
+pub struct Aes128 {
+  round_keys : Array[Byte]
+  sbox : Array[Byte]
+}
+pub fn Aes128::encrypt_block(Self, Bytes) -> Bytes
+pub fn Aes128::new(Bytes) -> Self
+
+pub struct Sha256 {
+  k : Array[UInt32]
+  state : Array[UInt32]
+  block : Array[Byte]
+  mut filled : Int32
+  mut total_bytes : Int32
+}
+pub fn Sha256::finish(Self) -> Bytes
+pub fn Sha256::new() -> Self
+pub fn Sha256::update(Self, Bytes) -> Unit
+
+// Type aliases
+
+// Traits

@@ -9,6 +9,7 @@ pub struct Request {
 }
 
 ///|
+/// Wraps a decoded message with the path it targeted and the peer it came from.
 pub fn Request::new(
   message : @wire.Message,
   path : String,
@@ -18,6 +19,7 @@ pub fn Request::new(
 }
 
 ///|
+/// The decoded message, for anything the accessors below do not cover.
 pub fn Request::message(self : Request) -> @wire.Message {
   self.message
 }
@@ -29,21 +31,25 @@ pub fn Request::code(self : Request) -> @wire.Code {
 }
 
 ///|
+/// The request path, e.g. `/sensors/temp`.
 pub fn Request::path(self : Request) -> String {
   self.path
 }
 
 ///|
+/// The peer identifier as the transport reported it, e.g. `192.0.2.10:5683`.  Subscriptions and upload state key on it.
 pub fn Request::remote(self : Request) -> String {
   self.remote
 }
 
 ///|
+/// The request body, empty when there is none.
 pub fn Request::payload(self : Request) -> Bytes {
   self.message.payload()
 }
 
 ///|
+/// The request body, empty when there is none.
 pub fn Request::payload_text(self : Request) -> String {
   @utf8.decode_lossy(self.message.payload()[:])
 }
@@ -82,6 +88,7 @@ pub struct Response {
 }
 
 ///|
+/// An empty response with the given code, no options and no payload.
 pub fn Response::new(code : @wire.Code) -> Response {
   { code, options: [], payload: Bytes::from_array([]), }
 }
@@ -116,26 +123,31 @@ pub fn Response::error(code : @wire.Code, detail : String) -> Response {
 }
 
 ///|
+/// The response code.
 pub fn Response::code(self : Response) -> @wire.Code {
   self.code
 }
 
 ///|
+/// The response body.
 pub fn Response::payload(self : Response) -> Bytes {
   self.payload
 }
 
 ///|
+/// Options added by the handler; the server appends the ones it needs for blockwise and Observe.
 pub fn Response::options(self : Response) -> Array[@wire.CoapOption] {
   self.options
 }
 
 ///|
+/// A copy carrying `payload`.
 pub fn Response::with_payload(self : Response, payload : Bytes) -> Response {
   { code: self.code, options: self.options, payload, }
 }
 
 ///|
+/// A copy with one option appended.
 pub fn Response::with_option(
   self : Response,
   opt : @wire.CoapOption,
@@ -146,6 +158,7 @@ pub fn Response::with_option(
 }
 
 ///|
+/// A copy with a different code.
 pub fn Response::with_code(self : Response, code : @wire.Code) -> Response {
   { code, options: self.options, payload: self.payload, }
 }
@@ -167,18 +180,23 @@ pub struct Resource {
 }
 
 ///|
+/// Mask bit for GET, the method every resource starts with.
 pub const METHOD_GET : Int32 = 1
 
 ///|
+/// Mask bit for PUT.
 pub const METHOD_PUT : Int32 = 2
 
 ///|
+/// Mask bit for POST.
 pub const METHOD_POST : Int32 = 4
 
 ///|
+/// Mask bit for DELETE.
 pub const METHOD_DELETE : Int32 = 8
 
 ///|
+/// A resource at `path` served by `handler`.  It starts with GET only, no discovery attributes, not observable, and no declared Content-Format.
 pub fn Resource::new(
   path : String,
   handler : (Request) -> Response,
@@ -198,6 +216,7 @@ pub fn Resource::new(
 }
 
 ///|
+/// A copy with a `title` attribute for discovery.
 pub fn Resource::with_title(self : Resource, title : String) -> Resource {
   {
     path: self.path,
@@ -212,6 +231,7 @@ pub fn Resource::with_title(self : Resource, title : String) -> Resource {
 }
 
 ///|
+/// A copy with an `rt` (resource type) attribute for discovery.
 pub fn Resource::with_type(self : Resource, resource_type : String) -> Resource {
   {
     path: self.path,
@@ -226,6 +246,7 @@ pub fn Resource::with_type(self : Resource, resource_type : String) -> Resource 
 }
 
 ///|
+/// A copy with an `if` (interface description) attribute for discovery.
 pub fn Resource::with_interface(
   self : Resource,
   interfaces : String,
@@ -243,6 +264,7 @@ pub fn Resource::with_interface(
 }
 
 ///|
+/// A copy marked observable, which shows up as `;obs` in discovery and lets clients subscribe.
 pub fn Resource::with_observable(
   self : Resource,
   observable : Bool,
@@ -295,6 +317,7 @@ pub fn Resource::with_methods(self : Resource, allowed : Int32) -> Resource {
 }
 
 ///|
+/// The method mask, as set by `with_methods`.
 pub fn Resource::allowed_methods(self : Resource) -> Int32 {
   self.allowed
 }
@@ -319,37 +342,44 @@ fn method_bit(bits : Int32) -> Int32 {
 }
 
 ///|
+/// True when `code_bits` names a method this resource implements.  A method that is not set is answered `4.05` and the handler does not run.
 pub fn Resource::allows(self : Resource, code_bits : Int32) -> Bool {
   let bit = method_bit(code_bits)
   bit != 0 && (self.allowed & bit) != 0
 }
 
 ///|
+/// The resource path.
 pub fn Resource::path(self : Resource) -> String {
   self.path
 }
 
 ///|
+/// The `title` attribute, or the empty string.
 pub fn Resource::title(self : Resource) -> String {
   self.title
 }
 
 ///|
+/// The `rt` attribute, or the empty string.
 pub fn Resource::resource_type(self : Resource) -> String {
   self.resource_type
 }
 
 ///|
+/// The `if` attribute, or the empty string.
 pub fn Resource::interfaces(self : Resource) -> String {
   self.interfaces
 }
 
 ///|
+/// Whether clients may subscribe to this resource.
 pub fn Resource::observable(self : Resource) -> Bool {
   self.observable
 }
 
 ///|
+/// The declared Content-Format, or -1 when the resource declared none.
 pub fn Resource::content_format(self : Resource) -> Int32 {
   self.content_format
 }
@@ -366,6 +396,7 @@ pub fn Resource::content_format_text(self : Resource) -> String {
 }
 
 ///|
+/// Runs the handler.  The server calls this only after checking the method mask.
 pub fn Resource::handle(self : Resource, request : Request) -> Response {
   (self.handler)(request)
 }

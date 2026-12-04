@@ -14,9 +14,11 @@
 pub const LENGTH_EXT_8 : Int32 = 13
 
 ///|
+/// Second length escape: the length is 269 plus the next two bytes (RFC 8323 section 3.2).
 pub const LENGTH_EXT_16 : Int32 = 269
 
 ///|
+/// Third length escape: the length is 65805 plus the next four bytes.
 pub const LENGTH_EXT_32 : Int32 = 65805
 
 ///|
@@ -25,6 +27,7 @@ pub const LENGTH_EXT_32 : Int32 = 65805
 pub const CSM_MAX_MESSAGE_SIZE : Int32 = 2
 
 ///|
+/// CSM option 4: the peer accepts blockwise transfers on this connection.
 pub const CSM_BLOCK_WISE_TRANSFER : Int32 = 4
 
 ///|
@@ -92,6 +95,7 @@ pub struct Decoder {
 }
 
 ///|
+/// An empty decoder.  Feed it whatever the socket returns; it buffers partial frames and yields whole ones.
 pub fn Decoder::new() -> Decoder {
   { buffer: [], }
 }
@@ -247,8 +251,6 @@ pub fn abort_message(diagnostic : String) -> @wire.Message {
 }
 
 ///|
-
-///|
 /// Where a connection is in its life.  RFC 8323 section 3.3 makes the CSM the
 /// first message of each direction, so a connection is not usable before that
 /// exchange happened.
@@ -334,6 +336,7 @@ pub struct Connection {
 }
 
 ///|
+/// A connection in `Connecting`, before either side's CSM arrived.  Application messages must not be sent until `initial_csm` went out and the peer's CSM came in.
 pub fn Connection::new() -> Connection {
   {
     csm_received: false,
@@ -357,21 +360,25 @@ pub fn Connection::initial_csm(
 }
 
 ///|
+/// True once the peer's CSM has arrived.
 pub fn Connection::csm_received(self : Connection) -> Bool {
   self.csm_received
 }
 
 ///|
+/// Where the connection is in its lifecycle.
 pub fn Connection::state(self : Connection) -> ConnState {
   self.state
 }
 
 ///|
+/// The largest message the peer said it accepts, from its CSM.
 pub fn Connection::remote_max_size(self : Connection) -> Int32 {
   self.remote_max_size
 }
 
 ///|
+/// Whether the peer advertised blockwise support in its CSM.
 pub fn Connection::remote_block_wise(self : Connection) -> Bool {
   self.remote_block_wise
 }

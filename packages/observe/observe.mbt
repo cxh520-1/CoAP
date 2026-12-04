@@ -86,21 +86,25 @@ pub struct Subscription {
 }
 
 ///|
+/// The path the client subscribed to.
 pub fn Subscription::path(self : Subscription) -> String {
   self.path
 }
 
 ///|
+/// The subscriber's peer identifier, as the transport reported it.
 pub fn Subscription::remote(self : Subscription) -> String {
   self.remote
 }
 
 ///|
+/// The token the client subscribed with; every notification for this subscription must carry it.
 pub fn Subscription::token(self : Subscription) -> Bytes {
   self.token
 }
 
 ///|
+/// The last Observe sequence number sent for this subscription, which the next notification increments.
 pub fn Subscription::seq(self : Subscription) -> Int32 {
   self.seq
 }
@@ -124,11 +128,13 @@ pub struct Registry {
 }
 
 ///|
+/// An empty registry.
 pub fn Registry::new() -> Registry {
   { items: [], }
 }
 
 ///|
+/// How many subscriptions are currently registered.
 pub fn Registry::len(self : Registry) -> Int32 {
   self.items.length().to_int()
 }

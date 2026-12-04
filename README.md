@@ -2,18 +2,26 @@
 
 纯 MoonBit 实现的 CoAP 协议栈：消息编解码、分块传输、资源订阅、CoAP over TCP、服务器/客户端状态机，以及 OSCORE 端到端加密。核心逻辑全部 Sans-IO，不依赖任何系统调用，因此同一份协议代码可以跑在 UDP 之上、跑在 TCP 之上，也可以在没有网络的情况下被单元测试完整驱动。
 
-```moonbit
-let server = @server.Server::new()
-server.add(
-  @server.Resource::new("/sensors/temp", fn(_req) {
-    @server.Response::text("21.5 C")
-  }).with_type("temperature-c").with_observable(true),
-)
+下面这段是 `mbt check` 块，`moon check` 与 `moon test` 会真的编译并执行它；改动任何签名而没同步这里，构建会直接失败。
 
-// 一个完整的请求-响应，全程不碰 socket
-let request = @wire.Message::new(@wire.Con, @wire.Code::get(), 1, b"\xaa\xbb")
-  .set_uri_path("/sensors/temp")
-let reply = server.handle_wire("192.0.2.10:5683", request.encode().unwrap())
+```mbt check
+///|
+test "quickstart: one request and one response, no socket" {
+  let server = @server.Server::new()
+  server.add(
+    @server.Resource::new("/sensors/temp", fn(_req) {
+      @server.Response::text("21.5 C")
+    }).with_type("temperature-c").with_observable(true),
+  )
+
+  let request = @wire.Message::new(@wire.Con, @wire.Code::get(), 1, b"\xaa\xbb")
+    .set_uri_path("/sensors/temp")
+  let reply = server
+    .handle_wire("192.0.2.10:5683", request.encode().unwrap())
+    .unwrap()
+  // A CON request is always answered, so the reply is a full message.
+  assert_true(reply is Some(_))
+}
 ```
 
 ## 为什么是 Sans-IO
@@ -34,7 +42,7 @@ CoAP 的难点几乎都不在收发字节，而在状态机：重传定时器该
 | `packages/oscore` | OSCORE 选项、密钥上下文、消息封装、重放窗口 | 否 |
 | 使用方 | 收字节、调 `handle` / `tick`、发字节 | 是 |
 
-收益是可验证性：本仓库 120 个测试全部不依赖网络，其中包含「丢包后重传」「分块乱序被拒」「订阅序号回绕」这类只有靠状态注入才能稳定复现的场景。
+收益是可验证性：本仓库 123 个测试全部不依赖网络，其中包含「丢包后重传」「分块乱序被拒」「订阅序号回绕」这类只有靠状态注入才能稳定复现的场景。
 
 生成式测试是其中一例：`packages/wire/generative_wbtest.mbt` 用固定种子随机构造 300 条报文，选项值长度只取 0/12/13/14/268/269 这些扩展字节的边界，校验「编码→解码→再编码」三步的字节完全一致。种子固定，失败可复现。
 
@@ -159,15 +167,16 @@ S->C NON mid=28673 2.05 Content tok=00000007                | 544570010000000761
 moon test
 ```
 
-当前 120 个测试，按包分布：
+当前 123 个测试，按包分布：
 
 | 包 | 测试数 | 覆盖内容 |
 |---|---|---|
+| 根包（本文件的示例块） | 1 | 快速开始从包外编译并执行，签名一变就失败 |
 | `wire` | 15 | 规范字节向量、选项排序、扩展字节边界、六类拒绝路径、300 例生成式往返 |
 | `blockwise` | 12 | 块选项最小编码、600 字节分块上传、乱序/超大/超限拒绝、SZX 中途缩小 |
 | `observe` | 8 | 注册语义、序号回绕、128 秒窗口、订阅表增删改 |
 | `server` | 28 | 发现与过滤、未知资源、关键选项、分块收发、订阅与通知、重复 CON 去重、ETag 与条件请求、Size1 预检、RST 取消订阅、4.05 方法不允许 |
-| `client` | 17 | 参数表、令牌匹配、空 ACK、RST、退避与放弃、247 秒独立响应超时、NSTART 排队、通知乱序丢弃、RST 与 `Observe: 1` 两种取消方式 |
+| `client` | 19 | 参数表、令牌匹配、空 ACK、RST、退避与放弃、247 秒独立响应超时、NSTART 排队、通知乱序丢弃、RST 与 `Observe: 1` 两种取消方式；另有 2 个黑盒测试只调用公开 API |
 | `stream` | 15 | Figure 5 向量、8/16 位扩展长度、拆包、多帧、CSM 首帧违规、Ping/Pong 保活与失联、Release/Abort |
 | `crypto` | 13 | FIPS 180-4 摘要、RFC 4231 HMAC、RFC 5869 HKDF、FIPS 197 AES、CCM 往返与篡改拒绝 |
 | `oscore` | 12 | RFC 8613 附录 C 的 C.1–C.5、C.7、C.8 共 7 组官方向量、选项拒绝路径、重放窗口 |

@@ -1,0 +1,100 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cxh520-1/coap/packages/oscore"
+
+import {
+  "cxh520-1/coap/packages/wire",
+}
+
+// Values
+pub const OPT_OSCORE : Int32 = 9
+
+pub fn aead_nonce(Bytes, Bytes, Bytes) -> Bytes
+
+pub fn cbor_array(Int32) -> Bytes
+
+pub fn cbor_bytes(Bytes) -> Bytes
+
+pub fn cbor_null() -> Bytes
+
+pub fn cbor_text(String) -> Bytes
+
+pub fn cbor_uint(Int32) -> Bytes
+
+pub fn piv_value(Bytes) -> Int32
+
+pub fn protect_notification(SecurityContext, Secured, @wire.Message) -> Secured
+
+pub fn protect_request(SecurityContext, @wire.Message) -> Secured
+
+pub fn protect_response(SecurityContext, Secured, @wire.Message) -> Secured
+
+pub fn uint_bytes(Int32, Int32) -> Bytes
+
+pub fn unprotect_request(SecurityContext, @wire.Message) -> Result[Secured, OscoreError]
+
+pub fn unprotect_response(SecurityContext, Secured, @wire.Message) -> Result[Secured, OscoreError]
+
+// Errors
+
+// Types and methods
+pub(all) enum OscoreError {
+  MissingOption
+  MalformedOption
+  MalformedInner(String)
+  DecryptionFailed
+  UnknownRequest
+}
+
+pub struct OscoreOption {
+  piv : Bytes
+  kid : Bytes
+  kid_context : Bytes
+  names_sender : Bool
+}
+pub fn OscoreOption::decode(Bytes) -> Self?
+pub fn OscoreOption::empty() -> Self
+pub fn OscoreOption::encode(Self) -> Bytes
+pub fn OscoreOption::kid(Self) -> Bytes
+pub fn OscoreOption::new(Bytes, Bytes) -> Self
+pub fn OscoreOption::piv(Self) -> Bytes
+pub fn OscoreOption::with_piv(Bytes) -> Self
+
+pub struct ReplayWindow {
+  mut highest : Int32
+  mut bits : Int32
+}
+pub fn ReplayWindow::accept(Self, Int32) -> Bool
+pub fn ReplayWindow::highest(Self) -> Int32
+pub fn ReplayWindow::new() -> Self
+
+pub struct Secured {
+  message : @wire.Message
+  piv : Bytes
+  kid : Bytes
+}
+pub fn Secured::kid(Self) -> Bytes
+pub fn Secured::message(Self) -> @wire.Message
+pub fn Secured::piv(Self) -> Bytes
+
+pub struct SecurityContext {
+  sender_id : Bytes
+  recipient_id : Bytes
+  id_context : Bytes
+  sender_key : Bytes
+  recipient_key : Bytes
+  common_iv : Bytes
+  mut sender_seq : Int32
+}
+pub fn SecurityContext::common_iv(Self) -> Bytes
+pub fn SecurityContext::new(Bytes, Bytes, Bytes, Bytes, Bytes) -> Self
+pub fn SecurityContext::next_piv(Self) -> Bytes
+pub fn SecurityContext::recipient_key(Self) -> Bytes
+pub fn SecurityContext::recipient_nonce(Self, Bytes) -> Bytes
+pub fn SecurityContext::sender_key(Self) -> Bytes
+pub fn SecurityContext::sender_nonce(Self, Bytes) -> Bytes
+pub fn SecurityContext::sender_sequence(Self) -> Int32
+pub fn SecurityContext::set_sender_sequence(Self, Int32) -> Unit
+
+// Type aliases
+
+// Traits

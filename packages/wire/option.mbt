@@ -6,69 +6,91 @@
 pub const OPT_IF_MATCH : Int32 = 1
 
 ///|
+/// Uri-Host, option 3: the authority the request is addressed to.
 pub const OPT_URI_HOST : Int32 = 3
 
 ///|
+/// ETag, option 4: validator of a representation (RFC 7252 section 5.10.6).
 pub const OPT_ETAG : Int32 = 4
 
 ///|
+/// If-None-Match, option 5: an empty option making the request conditional on the resource not existing yet.
 pub const OPT_IF_NONE_MATCH : Int32 = 5
 
 ///|
+/// Observe, option 6: subscribe, cancel, or mark a notification (RFC 7641 section 2).
 pub const OPT_OBSERVE : Int32 = 6
 
 ///|
+/// Uri-Port, option 7: the transport port of the target.
 pub const OPT_URI_PORT : Int32 = 7
 
 ///|
+/// Location-Path, option 8: one path segment of the resource a `2.01 Created` points at.
 pub const OPT_LOCATION_PATH : Int32 = 8
 
 ///|
+/// OSCORE, option 9: the end-to-end security option of RFC 8613. Critical, so a peer that does not know it must reject the message rather than process it unprotected.
 pub const OPT_OSCORE : Int32 = 9
 
 ///|
+/// Uri-Path, option 11: one segment per occurrence; the codec keeps repeating numbers in insertion order.
 pub const OPT_URI_PATH : Int32 = 11
 
 ///|
+/// Content-Format, option 12: the media type of the payload (RFC 7252 section 12.3).
 pub const OPT_CONTENT_FORMAT : Int32 = 12
 
 ///|
+/// Max-Age, option 14: freshness lifetime in seconds; absent means 60.
 pub const OPT_MAX_AGE : Int32 = 14
 
 ///|
+/// Uri-Query, option 15: one query component per occurrence.
 pub const OPT_URI_QUERY : Int32 = 15
 
 ///|
+/// Hop-Limit, option 16: decremented by each proxy, and reaching zero yields `4.08` (RFC 8768).
 pub const OPT_HOP_LIMIT : Int32 = 16
 
 ///|
+/// Accept, option 17: the content formats the client is willing to receive.
 pub const OPT_ACCEPT : Int32 = 17
 
 ///|
+/// Location-Query, option 20: one query component of the URI a `2.01 Created` points at.
 pub const OPT_LOCATION_QUERY : Int32 = 20
 
 ///|
+/// Block2, option 23: request or carry one block of the response body (RFC 7959).
 pub const OPT_BLOCK2 : Int32 = 23
 
 ///|
+/// Block1, option 27: carry one block of the request body (RFC 7959).
 pub const OPT_BLOCK1 : Int32 = 27
 
 ///|
+/// Size2, option 28: the total size of a response body, so the client can allocate before the first block.
 pub const OPT_SIZE2 : Int32 = 28
 
 ///|
+/// Proxy-Uri, option 35: the absolute URI of the target when a forward proxy is asked to fetch it.
 pub const OPT_PROXY_URI : Int32 = 35
 
 ///|
+/// Proxy-Scheme, option 39: the scheme of a forward-proxied request (RFC 7252 section 6.4).
 pub const OPT_PROXY_SCHEME : Int32 = 39
 
 ///|
+/// Size1, option 60: the total size of a request body; this server answers `4.13` before the first block when it exceeds the limit.
 pub const OPT_SIZE1 : Int32 = 60
 
 ///|
+/// Echo, option 252: asks the peer to prove possession of a fresh security context (RFC 9175).
 pub const OPT_ECHO : Int32 = 252
 
 ///|
+/// No-Response, option 258: suppresses responses of the selected classes (RFC 7967).
 pub const OPT_NO_RESPONSE : Int32 = 258
 
 ///|
@@ -76,21 +98,27 @@ pub const OPT_NO_RESPONSE : Int32 = 258
 pub const CT_TEXT_PLAIN : Int32 = 0
 
 ///|
+/// application/link-format, content format 40: the CoRE Link Format of RFC 6690.
 pub const CT_LINK_FORMAT : Int32 = 40
 
 ///|
+/// application/xml, content format 41.
 pub const CT_XML : Int32 = 41
 
 ///|
+/// application/octet-stream, content format 42.
 pub const CT_OCTET_STREAM : Int32 = 42
 
 ///|
+/// application/exi, content format 47.
 pub const CT_EXI : Int32 = 47
 
 ///|
+/// application/json, content format 50.
 pub const CT_JSON : Int32 = 50
 
 ///|
+/// application/cbor, content format 60.
 pub const CT_CBOR : Int32 = 60
 
 ///|
@@ -103,6 +131,9 @@ pub struct CoapOption {
 }
 
 ///|
+/// Builds an option from a raw number and already-encoded value bytes.  No
+/// validation happens here: the codec treats every value as opaque, and typed
+/// accessors such as `uint_value` do the interpreting.
 pub fn CoapOption::new(number : Int32, value : Bytes) -> CoapOption {
   { number, value, }
 }
@@ -144,11 +175,14 @@ pub fn CoapOption::uint(number : Int32, value : Int32) -> CoapOption {
 }
 
 ///|
+/// The option number, which also decides the wire order and whether the
+/// option is critical (odd) or elective (even).
 pub fn CoapOption::number(self : CoapOption) -> Int32 {
   self.number
 }
 
 ///|
+/// The raw value bytes, byte for byte as they appear on the wire.
 pub fn CoapOption::value(self : CoapOption) -> Bytes {
   self.value
 }
@@ -175,6 +209,7 @@ pub fn CoapOption::text_value(self : CoapOption) -> String {
 }
 
 ///|
+/// True when the option carries no value at all, as If-None-Match does.
 pub fn CoapOption::is_empty(self : CoapOption) -> Bool {
   self.value.length() == 0
 }

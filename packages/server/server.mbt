@@ -81,6 +81,7 @@ pub struct Server {
 }
 
 ///|
+/// An empty server: no resources yet, a 64 KiB request-body cap, and 1024-byte blocks as the preferred size.
 pub fn Server::new() -> Server {
   {
     resources: [],
@@ -95,6 +96,7 @@ pub fn Server::new() -> Server {
 }
 
 ///|
+/// A copy whose request bodies are capped at `max_body` bytes.  A body that declares more than that in Size1 is answered `4.13` before the first block arrives.
 pub fn Server::with_max_body(self : Server, max_body : Int32) -> Server {
   {
     resources: self.resources,
@@ -107,6 +109,7 @@ pub fn Server::with_max_body(self : Server, max_body : Int32) -> Server {
 }
 
 ///|
+/// A copy that prefers this block size class when serving representations.  The default, 6, is 1024 bytes, which fits a 1280-byte IPv6 MTU without fragmentation.
 pub fn Server::with_preferred_szx(self : Server, szx : Int32) -> Server {
   {
     resources: self.resources,
@@ -133,11 +136,13 @@ pub fn Server::add(self : Server, resource : Resource) -> Unit {
 }
 
 ///|
+/// Every resource in the tree, in registration order.
 pub fn Server::resources(self : Server) -> Array[Resource] {
   self.resources
 }
 
 ///|
+/// The resource at `path`, or `None` when nothing is registered there.
 pub fn Server::resource(self : Server, path : String) -> Resource? {
   for res in self.resources {
     if res.path() == path {

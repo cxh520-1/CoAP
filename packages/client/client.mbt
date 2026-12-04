@@ -20,6 +20,7 @@ pub struct Parameters {
 }
 
 ///|
+/// The RFC 7252 section 4.8 defaults for IP networks: ACK_TIMEOUT 2 s, ACK_RANDOM_FACTOR 1.5, MAX_RETRANSMIT 4, EXCHANGE_LIFETIME 247 s, NSTART 1.
 pub fn Parameters::default() -> Parameters {
   {
     ack_timeout: 2000,
@@ -78,51 +79,61 @@ pub struct Exchange {
 }
 
 ///|
+/// The request as it was built; retransmissions resend exactly these bytes.
 pub fn Exchange::message(self : Exchange) -> @wire.Message {
   self.message
 }
 
 ///|
+/// The token allocated for this exchange, which is how a response finds its way back.
 pub fn Exchange::token(self : Exchange) -> Bytes {
   self.token
 }
 
 ///|
+/// How many times the message has been retransmitted so far.
 pub fn Exchange::attempt(self : Exchange) -> Int32 {
   self.attempt
 }
 
 ///|
+/// The current retransmission interval in milliseconds; it doubles on every attempt.
 pub fn Exchange::timeout(self : Exchange) -> Int32 {
   self.timeout
 }
 
 ///|
+/// When `tick` should retransmit next, on the same caller-supplied clock.
 pub fn Exchange::deadline(self : Exchange) -> Int32 {
   self.deadline
 }
 
 ///|
+/// True once an empty ACK arrived.  Retransmission stops, but the exchange stays open for the separate response.
 pub fn Exchange::is_acked(self : Exchange) -> Bool {
   self.acked
 }
 
 ///|
+/// True when the request asked to observe the target resource.
 pub fn Exchange::is_observing(self : Exchange) -> Bool {
   self.observing
 }
 
 ///|
+/// True while waiting for a free NSTART slot: the message is built but has not been sent.
 pub fn Exchange::is_deferred(self : Exchange) -> Bool {
   self.deferred
 }
 
 ///|
+/// Last Observe sequence number accepted, or -1 before the first notification.
 pub fn Exchange::last_sequence(self : Exchange) -> Int32 {
   self.last_seq
 }
 
 ///|
+/// Message id of the most recent notification, or -1.  A Reset that cancels the observation has to quote it.
 pub fn Exchange::notify_mid(self : Exchange) -> Int32 {
   self.notify_mid
 }
@@ -239,11 +250,13 @@ pub struct Client {
 }
 
 ///|
+/// A client using the default transmission parameters.
 pub fn Client::new() -> Client {
   { params: Parameters::default(), next_mid: 0, next_token: 0, exchanges: [], }
 }
 
 ///|
+/// A client with the given parameters, e.g. shortened timers so a test can reach `TimedOut` quickly.
 pub fn Client::with_parameters(self : Client, params : Parameters) -> Client {
   {
     params,
@@ -254,6 +267,7 @@ pub fn Client::with_parameters(self : Client, params : Parameters) -> Client {
 }
 
 ///|
+/// The parameters currently in force.
 pub fn Client::parameters(self : Client) -> Parameters {
   self.params
 }

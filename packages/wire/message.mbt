@@ -15,6 +15,7 @@ pub(all) enum MsgType {
 }
 
 ///|
+/// The two-bit wire value: CON 0, NON 1, ACK 2, RST 3.
 pub fn MsgType::bits(self : MsgType) -> Int32 {
   match self {
     Con => 0
@@ -25,6 +26,7 @@ pub fn MsgType::bits(self : MsgType) -> Int32 {
 }
 
 ///|
+/// Decodes the two-bit field.  A version-1 message cannot carry anything else, so every value is valid.
 pub fn MsgType::from_bits(bits : Int32) -> MsgType {
   match bits & 0x3 {
     0 => Con
@@ -35,6 +37,7 @@ pub fn MsgType::from_bits(bits : Int32) -> MsgType {
 }
 
 ///|
+/// Renders as `CON` / `NON` / `ACK` / `RST`, the form used in the demo traces.
 pub impl Show for MsgType with fn to_string(self) {
   match self {
     Con => "CON"
@@ -55,6 +58,7 @@ pub(all) enum EncodeError {
 }
 
 ///|
+/// Human-readable form, for a caller that logs a failed encode.
 pub impl Show for EncodeError with fn to_string(self) {
   match self {
     TokenTooLong(n) => "token is \{n} bytes, CoAP allows at most 8"
@@ -79,6 +83,7 @@ pub struct Message {
 }
 
 ///|
+/// Builds a message with an empty option list and no payload.  `token` and `message_id` are copied as given; `encode` is what rejects an oversized token.
 pub fn Message::new(
   typ : MsgType,
   code : Code,
@@ -97,36 +102,43 @@ pub fn Message::new(
 }
 
 ///|
+/// The message type, which decides whether the exchange is confirmable.
 pub fn Message::typ(self : Message) -> MsgType {
   self.typ
 }
 
 ///|
+/// The code: a method, a response, `0.00`, or an RFC 8323 signalling code.
 pub fn Message::code(self : Message) -> Code {
   self.code
 }
 
 ///|
+/// The 16-bit id that ACK, RST and the deduplication cache key on.
 pub fn Message::message_id(self : Message) -> Int32 {
   self.message_id
 }
 
 ///|
+/// The token that matches a response to its request.  At most eight bytes on the wire.
 pub fn Message::token(self : Message) -> Bytes {
   self.token
 }
 
 ///|
+/// Every option in wire order, repetitions included.
 pub fn Message::options(self : Message) -> Array[CoapOption] {
   self.options
 }
 
 ///|
+/// The payload bytes; empty when the message carried no payload marker.
 pub fn Message::payload(self : Message) -> Bytes {
   self.payload
 }
 
 ///|
+/// A copy carrying `payload`, with type, code, id, token and options untouched.
 pub fn Message::with_payload(self : Message, payload : Bytes) -> Message {
   {
     version: self.version,
@@ -140,11 +152,13 @@ pub fn Message::with_payload(self : Message, payload : Bytes) -> Message {
 }
 
 ///|
+/// A copy whose payload is the UTF-8 encoding of `text`.
 pub fn Message::with_payload_text(self : Message, text : String) -> Message {
   self.with_payload(@utf8.encode(text))
 }
 
 ///|
+/// A copy with a different code.
 pub fn Message::with_code(self : Message, code : Code) -> Message {
   {
     version: self.version,
@@ -158,6 +172,7 @@ pub fn Message::with_code(self : Message, code : Code) -> Message {
 }
 
 ///|
+/// A copy with a different message type.
 pub fn Message::with_type(self : Message, typ : MsgType) -> Message {
   {
     version: self.version,
@@ -171,6 +186,7 @@ pub fn Message::with_type(self : Message, typ : MsgType) -> Message {
 }
 
 ///|
+/// A copy with a different message id.  Uniqueness within EXCHANGE_LIFETIME is the caller's job.
 pub fn Message::with_message_id(self : Message, message_id : Int32) -> Message {
   {
     version: self.version,
@@ -184,6 +200,7 @@ pub fn Message::with_message_id(self : Message, message_id : Int32) -> Message {
 }
 
 ///|
+/// A copy with one option appended.  Wire order is decided by `encode`, not by insertion order.
 pub fn Message::add_option(self : Message, opt : CoapOption) -> Message {
   let options = self.options.copy()
   options.push(opt)
@@ -199,6 +216,7 @@ pub fn Message::add_option(self : Message, opt : CoapOption) -> Message {
 }
 
 ///|
+/// A copy with one option appended.  Wire order is decided by `encode`, not by insertion order.
 pub fn Message::add_options(
   self : Message,
   opts : Array[CoapOption],
@@ -242,6 +260,7 @@ pub fn Message::options_of(self : Message, number : Int32) -> Array[CoapOption] 
 }
 
 ///|
+/// True when at least one option with this number is present.
 pub fn Message::has_option(self : Message, number : Int32) -> Bool {
   match self.option(number) {
     Some(_) => true

@@ -1,0 +1,16 @@
+// The module root is a documentation-only package: its public surface is the
+// `mbt check` examples in README.mbt.md. A `*.mbt.md` file is compiled as a
+// black-box test file, so the imports it needs must be declared `for "test"`
+// rather than as plain package imports. Only the packages the README examples
+// actually mention belong here; an unused entry is a warning, which keeps this
+// list honest.
+import {
+  "cxh520-1/coap/packages/server",
+  "cxh520-1/coap/packages/wire",
+} for "test"
+
+// The example in README.mbt.md is formatted by hand for readability: the
+// default formatter would split the fluent calls across lines in a way that
+// reads worse in a quick-start.  The block is still compiled and executed,
+// only the layout is left alone.
+formatter(ignore: [ "README.mbt.md" ])

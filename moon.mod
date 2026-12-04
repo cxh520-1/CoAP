@@ -2,7 +2,7 @@ name = "cxh520-1/coap"
 
 version = "0.1.0"
 
-readme = "README.md"
+readme = "README.mbt.md"
 
 repository = "https://github.com/cxh520-1/CoAP"
 
