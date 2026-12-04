@@ -92,6 +92,8 @@ Mooncakes 上已有 `sujy123456/mooncoap@0.1.1`（2026-10-04 发布）。两个�
 
 反过来它也做了本库没做的两件事——真实 UDP 端点与跨实现互通，本库不声称具备，见下方「明确不做」与路线图。
 
+左列的「不支持」经过源码核对，不是转述文档：0.1.1 的已知选项表（`options.mbt`）只登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / 35 / 60，没有 6（Observe）、9（OSCORE）、23（Block2）、27（Block1）；未登记的关键选项按 `Unsupported("unknown critical option")` 拒绝；全仓库检索不到 Blockwise 状态、RFC 7641 订阅、`CSM` / `Ping` / `Pong` 信令与任何对称密码实现。它的测试规模是 57 个 `test` 块、默认 `preferred_target = "native"`；本库是 123 个测试、wasm / wasm-gc / js 三后端。
+
 ## 生命周期与责任边界
 
 Sans-IO 意味着「什么时候发什么」必须由调用方驱动。分工如下，没有隐式行为：
