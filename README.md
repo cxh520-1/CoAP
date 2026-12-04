@@ -164,10 +164,12 @@ S->C NON mid=28673 2.05 Content tok=00000007                | 544570010000000761
 ## 测试
 
 ```bash
-moon test
+moon test                    # wasm, the default target
+moon test --target wasm-gc
+moon test --target js
 ```
 
-当前 123 个测试，按包分布：
+当前 123 个测试，在上述三个后端各自全部通过（CI 逐一执行；native 后端需要本机 C 工具链，未纳入验证），按包分布：
 
 | 包 | 测试数 | 覆盖内容 |
 |---|---|---|
