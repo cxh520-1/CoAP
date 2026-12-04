@@ -1,0 +1,4 @@
+# Normalise text to LF so the README mirror comparison and the generated
+# .mbti comparison behave identically on a Windows checkout and on the Linux
+# CI runner.
+* text=auto eol=lf
