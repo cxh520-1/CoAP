@@ -75,6 +75,23 @@ cmd/demo              —               完整会话的报文轨迹演示
 | RFC 8323 | 2017-10 | §3.2 TCP 帧（13 / 269 / 65805 三段扩展长度）、§3.3 CSM 必须为首帧、§3.4 连接健康、§5.3 CSM 与选项、§5.4–5.6 Ping / Pong / Release / Abort；§6 BERT 不实现，见「明确不做」 |
 | RFC 8613 | 2019-07 | OSCORE 选项、密钥派生、请求与响应封装、重放窗口；附录 C 的 C.1–C.5、C.7、C.8 共 7 组官方向量 |
 
+## 与既有 MoonBit CoAP 实现的差异
+
+Mooncakes 上已有 `sujy123456/mooncoap@0.1.1`（2026-10-04 发布）。两个库在 RFC 7252 层面必然长得像，因为报文格式与退避规则是规范写死的；差别在覆盖面与交付边界。下表左列取自它 README 的「支持范围」章节（`moon view sujy123456/mooncoap`，2026-12-04），右列由本仓库代码与 CI 支撑。
+
+| 维度 | `sujy123456/mooncoap@0.1.1` | 本库 v0.1 |
+|---|---|---|
+| 规范范围 | RFC 7252 单播子集 + RFC 6690 | RFC 7252 + 6690 + 7959 + 7641 + 8323 + 8613 |
+| 分块 RFC 7959 | 不支持 | `packages/blockwise`：Block1 重组、Block2 切片、`4.08` / `4.13` 重协商 |
+| 订阅 RFC 7641 | 不支持 | `packages/observe`：序号回绕 + 128 秒窗口、RST 与 `Observe: 1` 取消 |
+| TCP 承载 RFC 8323 | 不支持 | `packages/stream`：三段扩展长度、CSM 首帧、Ping 保活、Release/Abort |
+| 端到端加密 RFC 8613 | 不支持（README：「无加密与认证」） | `packages/oscore` + `packages/crypto`：自实现 SHA-256 / HMAC / HKDF / AES-128 / CCM |
+| socket 层 | 自带 native UDP，依赖 `moonbitlang/async`，默认 native | 不含 socket 代码；wasm / wasm-gc / js 三后端 |
+| 响应缓存 | LRU + Max-Age + `2.03` 重验证 | 不做缓存，只有 ETag 与条件请求 |
+| 外部互通 | 有 aiocoap 双向互通脚本 | 无；以规范附录字节与 demo 线上字节作为证据 |
+
+反过来它也做了本库没做的两件事——真实 UDP 端点与跨实现互通，本库不声称具备，见下方「明确不做」与路线图。
+
 ## 生命周期与责任边界
 
 Sans-IO 意味着「什么时候发什么」必须由调用方驱动。分工如下，没有隐式行为：
@@ -196,6 +213,8 @@ moon test --target js
 - **Class I 选项的完整性保护**：RFC 8613 §4.1.2 明确「目前没有定义任何 Class I 选项」，因此 `aad_array` 的 `options` 字段恒为空。若将来注册了 Class I 选项，`oscore/message.mbt` 的 AAD 构造需要补上这一项，本库不会静默降级。
 - **多上下文路由**：一个 `SecurityContext` 对应一对端点。`kid context` 的字段在编解码里已支持，但本库不维护「多个 context 按 kid 选择」的注册表，调用方需要自己按 kid 分派。
 - **转发代理**：不做 CoAP-to-CoAP 代理（RFC 8613 §10）。本库只处理端点侧。
+- **socket 适配器**：库不做 I/O，也不附属任何 UDP/TCP 绑定；`moon run cmd/demo` 在进程内搬运字节，不打开端口。
+- **跨实现互通测试**：未与 aiocoap、libcoap 等实现做过在线握手。现有证据是 RFC 附录字节、300 例生成式往返与 demo 打印的线上字节，不是「与某实现互通成功」。
 
 ## 路线图
 
