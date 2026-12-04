@@ -65,7 +65,7 @@ cmd/demo              —               完整会话的报文轨迹演示
 | RFC 7641 | 2015-10 | §2 `Observe` 选项、§3.4 乱序判定（2^23 与 128 秒）、§3.6 两种取消方式（RST 与 `Observe: 1`）、§4.1 服务端注册表、`obs` 链接属性 |
 | RFC 6690 | 2012-10 | §4.1 通用查询过滤（`href` 与任意 link 参数，尾部 `*` 为前缀匹配）、`/.well-known/core`、链接格式语法 |
 | RFC 8323 | 2017-10 | §3.2 TCP 帧（13 / 269 / 65805 三段扩展长度）、§3.3 CSM 必须为首帧、§3.4 连接健康、§5.3 CSM 与选项、§5.4–5.6 Ping / Pong / Release / Abort；§6 BERT 不实现，见「明确不做」 |
-| RFC 8613 | 2019-07 | OSCORE 选项、密钥派生、请求与响应封装、重放窗口；附录 C 的 8 组官方向量 |
+| RFC 8613 | 2019-07 | OSCORE 选项、密钥派生、请求与响应封装、重放窗口；附录 C 的 C.1–C.5、C.7、C.8 共 7 组官方向量 |
 
 ## 生命周期与责任边界
 
@@ -170,7 +170,7 @@ moon test
 | `client` | 17 | 参数表、令牌匹配、空 ACK、RST、退避与放弃、247 秒独立响应超时、NSTART 排队、通知乱序丢弃、RST 与 `Observe: 1` 两种取消方式 |
 | `stream` | 15 | Figure 5 向量、8/16 位扩展长度、拆包、多帧、CSM 首帧违规、Ping/Pong 保活与失联、Release/Abort |
 | `crypto` | 13 | FIPS 180-4 摘要、RFC 4231 HMAC、RFC 5869 HKDF、FIPS 197 AES、CCM 往返与篡改拒绝 |
-| `oscore` | 12 | RFC 8613 附录 C 的 8 组官方向量、选项拒绝路径、重放窗口 |
+| `oscore` | 12 | RFC 8613 附录 C 的 C.1–C.5、C.7、C.8 共 7 组官方向量、选项拒绝路径、重放窗口 |
 
 ## 明确不做
 
@@ -179,6 +179,7 @@ moon test
 - **DTLS 1.2 承载**（RFC 7252 §9）：传输层安全应在 socket 层解决，本库不内置 DTLS 握手。
 - **组播**（RFC 7390）：需要 IGMP/MLD 与地址族支持，属于传输层职责。
 - **LwM2M 对象模型**：建立在 CoAP 之上的设备管理协议，独立选题。
+- **RFC 8613 附录 C 的 C.6 向量**：未纳入测试向量集；请求侧同一代码路径已由 C.4 / C.5 覆盖，但没有该向量的独立断言。
 - **BERT（RFC 8323 §6，SZX 7）**：只在可靠传输上启用，且规范明确「声明支持也不强制使用」。本库不做隐式降级：收到 SZX 7 直接按 `BertNotSupported` 返回 `4.02`，而不是当成 SZX 6 继续解析。
 - **CoAP over WebSockets**：面向浏览器场景，当前生态需求不足。
 - **Class I 选项的完整性保护**：RFC 8613 §4.1.2 明确「目前没有定义任何 Class I 选项」，因此 `aad_array` 的 `options` 字段恒为空。若将来注册了 Class I 选项，`oscore/message.mbt` 的 AAD 构造需要补上这一项，本库不会静默降级。
@@ -196,7 +197,7 @@ moon test
 | RFC 6690 资源发现 | 完成 |
 | RFC 7252 §4.7 NSTART 与 §4.8 传输参数 | 完成：重传退避、247 秒独立响应超时、单 CON 并发上限 |
 | RFC 8323 连接生命周期 | 完成：CSM 首帧、Ping 保活、`Unresponsive` 判定、Release/Abort |
-| RFC 8613 OSCORE | 完成：附录 C 的 8 组官方向量全部通过；限制见「明确不做」 |
+| RFC 8613 OSCORE | 完成：附录 C 的 C.1–C.5、C.7、C.8 共 7 组官方向量全部通过；限制见「明确不做」 |
 | OSCORE + Observe 通知链 | 完成：通知自带 PIV，不重复 kid（附录 C.8） |
 | 真实 UDP socket 适配器 | 待定，取决于 MoonBit 异步运行时成熟度 |
 
