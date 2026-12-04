@@ -385,3 +385,20 @@ test "a non confirmable request is never retransmitted" {
   }
   assert_eq(client.pending(), 0)
 }
+
+///|
+test "block2 fetch: its own token, its own block number" {
+  let client = Client::new()
+  let observe = client.observe("/big", 0)
+  assert_eq(@wire.hex_encode(observe.token()), "00000000")
+  // RFC 7959 section 2.6: the requests that pull the remaining blocks cannot
+  // reuse the token of the observation relationship.
+  let fetch = Client::block_request(client, "/big", 1, 6, 0)
+  assert_eq(@wire.hex_encode(fetch.token()), "00000001")
+  assert_eq(fetch.message_id(), 1)
+  assert_false(fetch.has_option(@wire.OPT_OBSERVE))
+  // NUM 1 at SZX 6 is 0x16 on the wire: 0001 0110.
+  assert_eq(fetch.uint_option(@wire.OPT_BLOCK2), Some(0x16))
+  // Both are registered as exchanges, so both responses can be matched.
+  assert_eq(client.pending(), 2)
+}

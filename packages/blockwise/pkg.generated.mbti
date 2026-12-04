@@ -58,6 +58,18 @@ pub(all) enum Block1Status {
   Complete(Bytes)
 }
 
+pub struct Block2Collector {
+  body : Array[Byte]
+  mut szx : Int32
+  mut etag : Bytes
+}
+pub fn Block2Collector::etag(Self) -> Bytes
+pub fn Block2Collector::expected_num(Self) -> Int32
+pub fn Block2Collector::new() -> Self
+pub fn Block2Collector::push(Self, @wire.Message) -> Result[Block1Status, BlockError]
+pub fn Block2Collector::received(Self) -> Int32
+pub fn Block2Collector::szx(Self) -> Int32
+
 pub struct Block2Slice {
   payload : Bytes
   block : Block
@@ -72,6 +84,7 @@ pub(all) enum BlockError {
   BertNotSupported
   BlockValueTooLong(Int32)
   BlockNumberTooLarge(Int32)
+  RepresentationChanged
 }
 pub impl Show for BlockError
 

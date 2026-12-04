@@ -291,8 +291,52 @@ pub fn Server::handle(
   match self.respond(remote, msg) {
     None => None
     Some(reply) =>
-      Some(self.finish(remote, fingerprint, confirmable, msg, reply))
+      if suppressed(msg, reply.code()) {
+        // RFC 7967: the client declared itself uninterested in this class of
+        // response.  A NON request simply gets nothing back; a CON request
+        // still needs an empty ACK, because otherwise the client retransmits
+        // until it gives up, and an empty ACK belongs to no response class at
+        // all, so it does not contradict the request.
+        if confirmable {
+          let ack = @wire.Message::new(
+            @wire.Ack,
+            @wire.Code::empty_message(),
+            msg.message_id(),
+            b"",
+          )
+          if fingerprint.length() > 0 {
+            self.remember_exchange(remote, fingerprint, ack)
+          }
+          Some(ack)
+        } else {
+          None
+        }
+      } else {
+        Some(self.finish(remote, fingerprint, confirmable, msg, reply))
+      }
   }
+}
+
+///|
+/// Whether the request's No-Response option asks for this class to be dropped
+/// (RFC 7967 section 2.1).
+///
+/// The value is a bitmap: bit `n-1` set means "not interested in `n.xx`", so
+/// 2 covers 2.xx, 8 covers 4.xx and 16 covers 5.xx.  An absent option, or the
+/// value 0, means the client is interested in everything.
+pub fn suppressed(request : @wire.Message, code : @wire.Code) -> Bool {
+  let value = match request.uint_option(@wire.OPT_NO_RESPONSE) {
+    None => return false
+    Some(value) => value
+  }
+  if value == 0 {
+    return false
+  }
+  let class_ = code.class_()
+  if class_ < 2 || class_ > 5 {
+    return false
+  }
+  (value & (1 << (class_ - 1))) != 0
 }
 
 ///|
@@ -424,6 +468,30 @@ fn Server::respond(
         "method not allowed on \{path}",
       ),
     )
+  }
+  // RFC 7252 section 5.10.4: a representation is only acceptable when its
+  // Content-Format is one the client asked for.  A resource that declares no
+  // format has nothing to compare against, so Accept is ignored there.
+  let declared = resource.content_format()
+  if declared >= 0 {
+    let wanted = msg.options_of(@wire.OPT_ACCEPT)
+    if wanted.length() > 0 {
+      let mut acceptable = false
+      for opt in wanted {
+        match opt.uint_value() {
+          Some(value) => if value == declared { acceptable = true }
+          None => ()
+        }
+      }
+      if !acceptable {
+        return Some(
+          Response::error(
+            @wire.Code::not_acceptable(),
+            "only content format \{declared} is available at \{path}",
+          ),
+        )
+      }
+    }
   }
   // RFC 7959 section 2.9.3: a Size1 above what this endpoint accepts is
   // rejected before the first fragment is stored, and the 4.13 reply tells the
@@ -733,6 +801,13 @@ pub fn Server::observer_count(self : Server, path : String) -> Int32 {
 /// representation because the payload lives in the resource handler, not in the
 /// server.  Message ids are allocated by the caller's `next_mid` closure so that
 /// the transport keeps control of the id space.
+///
+/// A representation larger than one block is sent as its first block only, with
+/// `Block2: 0/m/SZX` alongside the Observe option (RFC 7959 section 3.4).  The
+/// client fetches the rest with ordinary GETs, which is why every notification
+/// carries an ETag: RFC 7959 section 2.4 requires the reassembling client to
+/// check that all the blocks belong to the same representation, and without a
+/// tag it can only hope they do.
 pub fn Server::notifications(
   self : Server,
   path : String,
@@ -748,13 +823,39 @@ pub fn Server::notifications(
     Some(res) => res.content_format()
     None => -1
   }
+  let body_len = body.length().to_int()
+  let szx = self.preferred_szx
+  let mut payload = body
+  let mut block : @blockwise.Block? = None
+  if body_len > 1 << (szx + 4) {
+    let slice = @blockwise.slice_for_block2(
+      body,
+      @blockwise.Block::new(0, false, szx),
+    )
+    payload = slice.payload()
+    block = Some(slice.block())
+  }
   let out : Array[@wire.Message] = []
   for sub in subs {
-    let mut note = @observe.notification(sub, @wire.Non, code, next_mid(), body)
+    let mut note = @observe.notification(
+      sub,
+      @wire.Non,
+      code,
+      next_mid(),
+      payload,
+    )
     if format >= 0 {
       note = note.add_option(
         @wire.CoapOption::uint(@wire.OPT_CONTENT_FORMAT, format),
       )
+    }
+    note = note.add_option(@wire.CoapOption::new(@wire.OPT_ETAG, etag_of(body)))
+    match block {
+      Some(value) => note = note.add_option(value.to_option(@wire.OPT_BLOCK2))
+      None => ()
+    }
+    if body_len > 1024 {
+      note = note.add_option(@wire.CoapOption::uint(@wire.OPT_SIZE2, body_len))
     }
     out.push(note)
   }

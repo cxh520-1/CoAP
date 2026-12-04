@@ -475,6 +475,24 @@ pub fn Client::acknowledge(msg : @wire.Message) -> @wire.Message? {
 }
 
 ///|
+/// A GET for one specific Block2 fragment of `path`, carrying a fresh token.
+///
+/// RFC 7959 section 2.6 is explicit that the requests fetching the remaining
+/// blocks of a notification "cannot make use of the token of the Observation
+/// relationship", so this allocates its own token instead of reusing the
+/// subscription's.  Pair it with `Block2Collector` to reassemble the body.
+pub fn Client::block_request(
+  self : Client,
+  path : String,
+  num : Int32,
+  szx : Int32,
+  now : Int32,
+) -> @wire.Message {
+  let base = self.request(@wire.Con, @wire.Code::get(), path, now)
+  Client::with_block2(base, num, szx)
+}
+
+///|
 /// Add a Block2 option to a request so it fetches one specific block.
 pub fn Client::with_block2(
   request : @wire.Message,

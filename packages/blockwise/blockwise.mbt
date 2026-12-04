@@ -175,6 +175,10 @@ pub(all) enum BlockError {
   BlockValueTooLong(Int32)
   /// 4.02: NUM above 2^20-1.
   BlockNumberTooLarge(Int32)
+  /// 4.08: a Block2 transfer whose ETag changed between blocks.  The blocks
+  /// belong to different representations, so the body must be discarded rather
+  /// than concatenated (RFC 7959 section 2.4).
+  RepresentationChanged
 }
 
 ///|
@@ -190,6 +194,8 @@ pub impl Show for BlockError with fn to_string(self) {
     BlockValueTooLong(bytes) =>
       "block option is \{bytes} bytes, at most 3 allowed"
     BlockNumberTooLarge(num) => "block number \{num} exceeds 2^20-1"
+    RepresentationChanged =>
+      "the ETag changed between blocks, so the body mixes two representations"
   }
 }
 

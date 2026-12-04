@@ -1,6 +1,6 @@
 # coap
 
-纯 MoonBit 实现的 CoAP 协议栈：消息编解码、分块传输、资源订阅、CoAP over TCP、服务器/客户端状态机，以及 OSCORE 端到端加密。核心逻辑全部 Sans-IO，不依赖任何系统调用，因此同一份协议代码可以跑在 UDP 之上、跑在 TCP 之上，也可以在没有网络的情况下被单元测试完整驱动。
+纯 MoonBit 实现的 CoAP 协议栈：消息编解码、分块传输、资源订阅、客户端缓存、CoAP over TCP、服务器/客户端状态机，以及 OSCORE 端到端加密。核心逻辑全部 Sans-IO，不依赖任何系统调用，因此同一份协议代码可以跑在 UDP 之上、跑在 TCP 之上，也可以在没有网络的情况下被单元测试完整驱动。
 
 下面这段是 `mbt check` 块，`moon check` 与 `moon test` 会真的编译并执行它；改动任何签名而没同步这里，构建会直接失败。
 
@@ -42,7 +42,7 @@ CoAP 的难点几乎都不在收发字节，而在状态机：重传定时器该
 | `packages/oscore` | OSCORE 选项、密钥上下文、消息封装、重放窗口 | 否 |
 | 使用方 | 收字节、调 `handle` / `tick`、发字节 | 是 |
 
-收益是可验证性：本仓库 123 个测试全部不依赖网络，其中包含「丢包后重传」「分块乱序被拒」「订阅序号回绕」这类只有靠状态注入才能稳定复现的场景。
+收益是可验证性：本仓库 144 个测试全部不依赖网络，其中包含「丢包后重传」「分块乱序被拒」「订阅序号回绕」这类只有靠状态注入才能稳定复现的场景。
 
 生成式测试是其中一例：`packages/wire/generative_wbtest.mbt` 用固定种子随机构造 300 条报文，选项值长度只取 0/12/13/14/268/269 这些扩展字节的边界，校验「编码→解码→再编码」三步的字节完全一致。种子固定，失败可复现。
 
@@ -57,10 +57,11 @@ packages/client       —               消息 ID / 令牌分配、重传、NSTA
 packages/stream       RFC 8323         TCP 帧、CSM / Ping / Pong / Release / Abort、连接状态机
 packages/crypto       —                SHA-256、HMAC、HKDF、AES-128、AES-CCM
 packages/oscore       RFC 8613         OSCORE 选项、密钥派生、封装解封装、重放窗口
+packages/cache        RFC 7252 §5.6   客户端缓存、Max-Age 新鲜度、ETag 重验证、LRU 淘汰
 cmd/demo              —               完整会话的报文轨迹演示
 ```
 
-依赖方向是单向的：`wire` 与 `crypto` 都没有内部依赖，`blockwise` / `observe` 只依赖 `wire`；`server` 依赖 `wire` / `blockwise` / `observe`，并借用 `crypto` 的 SHA-256 生成 ETag；`client` 依赖 `wire` / `blockwise` / `observe`（订阅新鲜度判定复用同一份规则）；`stream` 只依赖 `wire`，`oscore` 依赖 `wire` 与 `crypto`。`crypto` 不依赖 `wire`，因此可以被其他需要哈希或 AEAD 的项目单独引用。
+依赖方向是单向的：`wire` 与 `crypto` 都没有内部依赖，`blockwise` / `observe` 只依赖 `wire`；`server` 依赖 `wire` / `blockwise` / `observe`，并借用 `crypto` 的 SHA-256 生成 ETag；`client` 依赖 `wire` / `blockwise` / `observe`（订阅新鲜度判定复用同一份规则）；`stream` 只依赖 `wire`，`oscore` 依赖 `wire` 与 `crypto`，`cache` 只依赖 `wire`——它保存的是已经到手的表示，不需要知道它是怎么采到的。`crypto` 不依赖 `wire`，因此可以被其他需要哈希或 AEAD 的项目单独引用。
 
 ## 标准依据
 
@@ -68,11 +69,12 @@ cmd/demo              —               完整会话的报文轨迹演示
 
 | 文档 | 版本 | 实现范围 |
 |---|---|---|
-| RFC 7252 | 2014-06 | §3 报文与选项编解码、§4.5 消息去重、§4.7 NSTART、§4.8 传输参数、§5.9.2 响应码（含 `4.05`）、§5.10.6 ETag、§5.10.8 条件请求、§7.2.1 链接格式的 `ct` 属性 |
+| RFC 7252 | 2014-06 | §3 报文与选项编解码、§4.5 消息去重、§4.7 NSTART、§4.8 传输参数、§5.6 缓存与 §5.10.5 Max-Age、§5.9.2 响应码（含 `4.05`）、§5.10.4 `Accept`、§5.10.6 ETag、§5.10.8 条件请求、§7.2.1 链接格式的 `ct` 属性 |
 | RFC 7959 | 2016-08 | Block1 / Block2、NUM/M/SZX、`2.31 Continue`、`4.08` 与 `4.13` 重协商、Size1 / Size2 |
 | RFC 7641 | 2015-10 | §2 `Observe` 选项、§3.4 乱序判定（2^23 与 128 秒）、§3.6 两种取消方式（RST 与 `Observe: 1`）、§4.1 服务端注册表、`obs` 链接属性 |
 | RFC 6690 | 2012-10 | §4.1 通用查询过滤（`href` 与任意 link 参数，尾部 `*` 为前缀匹配）、`/.well-known/core`、链接格式语法 |
 | RFC 8323 | 2017-10 | §3.2 TCP 帧（13 / 269 / 65805 三段扩展长度）、§3.3 CSM 必须为首帧、§3.4 连接健康、§5.3 CSM 与选项、§5.4–5.6 Ping / Pong / Release / Abort；§6 BERT 不实现，见「明确不做」 |
+| RFC 7967 | 2016-08 | `No-Response` 选项（编号 258）：按响应类抑制，2.xx / 4.xx / 5.xx 的位图 |
 | RFC 8613 | 2019-07 | OSCORE 选项、密钥派生、请求与响应封装、重放窗口；附录 C 的 C.1–C.5、C.7、C.8 共 7 组官方向量 |
 
 ## 与既有 MoonBit CoAP 实现的差异
@@ -87,12 +89,15 @@ Mooncakes 上已有 `sujy123456/mooncoap@0.1.1`（2026-10-04 发布）。两个�
 | TCP 承载 RFC 8323 | 不支持 | `packages/stream`：三段扩展长度、CSM 首帧、Ping 保活、Release/Abort |
 | 端到端加密 RFC 8613 | 不支持（README：「无加密与认证」） | `packages/oscore` + `packages/crypto`：自实现 SHA-256 / HMAC / HKDF / AES-128 / CCM |
 | socket 层 | 自带 native UDP，依赖 `moonbitlang/async`，默认 native | 不含 socket 代码；wasm / wasm-gc / js 三后端 |
-| 响应缓存 | LRU + Max-Age + `2.03` 重验证 | 不做缓存，只有 ETag 与条件请求 |
+| 响应缓存 | LRU + Max-Age + `2.03` 重验证 | `packages/cache`：同样的 Max-Age 与 `2.03` 重验证，另有 LRU 上限 |
+| 内容协商 | `Accept` 支持单表示 | 声明格式与 `Accept` 比对，不符回 `4.06` |
+| 响应类抑制 RFC 7967 | 未实现（选项 258 不在选项表） | `No-Response` 位图抑制，CON 仍回空 ACK |
+| 大表示订阅 RFC 7959 §3.4 | 结构上不可能（无 Observe / Blockwise） | 通知只带首块 + `Block2` + `Size2` + ETag，其余由普通 GET 补齐 |
 | 外部互通 | 有 aiocoap 双向互通脚本 | 无；以规范附录字节与 demo 线上字节作为证据 |
 
 反过来它也做了本库没做的两件事——真实 UDP 端点与跨实现互通，本库不声称具备，见下方「明确不做」与路线图。
 
-左列的「不支持」经过源码核对，不是转述文档：0.1.1 的已知选项表（`options.mbt`）只登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / 35 / 60，没有 6（Observe）、9（OSCORE）、23（Block2）、27（Block1）；未登记的关键选项按 `Unsupported("unknown critical option")` 拒绝；全仓库检索不到 Blockwise 状态、RFC 7641 订阅、`CSM` / `Ping` / `Pong` 信令与任何对称密码实现。它的测试规模是 57 个 `test` 块、默认 `preferred_target = "native"`；本库是 123 个测试、wasm / wasm-gc / js 三后端。
+左列的「不支持」经过源码核对，不是转述文档：0.1.1 的已知选项表（`options.mbt`）只登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / 35 / 60，没有 6（Observe）、9（OSCORE）、23（Block2）、27（Block1）；未登记的关键选项按 `Unsupported("unknown critical option")` 拒绝；全仓库检索不到 Blockwise 状态、RFC 7641 订阅、`CSM` / `Ping` / `Pong` 信令与任何对称密码实现。它的测试规模是 57 个 `test` 块、默认 `preferred_target = "native"`；本库是 144 个测试、wasm / wasm-gc / js 三后端。
 
 ## 生命周期与责任边界
 
@@ -118,7 +123,7 @@ Sans-IO 意味着「什么时候发什么」必须由调用方驱动。分工如
 moon run cmd/demo
 ```
 
-演示在一个进程内跑完九段真实会话，每段都打印线上字节：
+演示在一个进程内跑完十一段真实会话，每段都打印线上字节：
 
 ```
 === 2. GET with a block-wise download of a 6 KiB representation ===
@@ -142,9 +147,21 @@ S->C NON mid=28673 2.05 Content tok=00000007                | 544570010000000761
 === 9. OSCORE: the same request, encrypted end to end (RFC 8613) ===
   outer wire : 44025d1f00003974920900ffae8e2d107f9f42e4cd82a219af9133734b2cb30892ce
   server read: CON mid=23839 GET tok=00003974 path=/sensors/temp payload=0B
+
+=== 10. A cached representation revalidates instead of re-sending (RFC 7252 5.6) ===
+  stored=true entries=1 etag=b88bfe8a
+  at +61 s the entry is stale: age=61 s, max-age=60 s
+S->C ACK mid=10 2.03 Valid tok=0000000a path=/ payload=0B          | 6443000a0000000a44b88bfe8a
+  payload returned: 0 bytes; revalidated=true
+
+=== 11. Observe a 6 KiB representation: one block per notification (RFC 7959 3.4) ===
+  notification = block 0/1/1024, size2=6144
+  block 1 via token 00000001: 1024 bytes, more=true
+  block 5 via token 00000005: 1024 bytes, more=false
+  reassembled 6144 bytes under one ETag, checksum 96021
 ```
 
-`cmd/demo` 覆盖发现、分块下载、分块上传、订阅、丢包重传、TCP 帧、TCP 保活、CSM 违规、OSCORE 九个场景，可直接录制为演示视频；完整输出见 [`docs/demo.txt`](docs/demo.txt)，上面这段就是从那个文件里摘的。
+`cmd/demo` 覆盖发现、分块下载、分块上传、订阅、丢包重传、TCP 帧、TCP 保活、CSM 违规、OSCORE、缓存重验证、大表示的订阅分块十一个场景，可直接录制为演示视频；完整输出见 [`docs/demo.txt`](docs/demo.txt)，上面这段就是从那个文件里摘的。
 
 ## 实现要点
 
@@ -179,6 +196,11 @@ S->C NON mid=28673 2.05 Content tok=00000007                | 544570010000000761
 | CSM 首帧 | TCP 上第一条不是 CSM 的应用报文即判违规，状态转 `Closing`；CSM 不能复活已失败的连接 | `stream/stream.mbt` |
 | TCP 保活 | 空闲 30 秒发 Ping，10 秒内无 Pong 判 `Unresponsive`，用于发现半开连接 | `stream/stream.mbt` |
 | 方法不允许 | 资源声明支持的方法集合，未声明的回 `4.05` 且处理函数不执行；默认只有 GET | `server/resource.mbt` |
+| 内容协商 | 资源声明了 Content-Format 时，`Accept` 中没有它就回 `4.06`，声明了就必须能兑现 | `server/server.mbt` |
+| No-Response | 请求声明不关心某一类响应时不再回它；CON 请求仍回空 ACK，否则客户端会重传到放弃 | `server/server.mbt` |
+| 大表示的通知 | 表示超过一个块时，通知只带第一块加 `Block2: 0/1/SZX`、`Size2` 与 ETag；客户端用普通 GET 取剩余块 | `server/server.mbt` |
+| Block2 重组 | 按块自身的 NUM×SIZE 定位，ETag 中途变化即判失败，绝不把两个表示的块拼在一起 | `blockwise/collect.mbt` |
+| 缓存新鲜度 | 只存 `2.05` 且带载荷的响应，`Max-Age` 缺失按 60 秒，`Max-Age: 0` 不存；`2.03` 只刷新时间不换载荷 | `cache/cache.mbt` |
 
 ## 测试
 
@@ -188,19 +210,20 @@ moon test --target wasm-gc
 moon test --target js
 ```
 
-当前 123 个测试，在上述三个后端各自全部通过（CI 逐一执行；native 后端需要本机 C 工具链，未纳入验证），按包分布：
+当前 144 个测试，在上述三个后端各自全部通过（CI 逐一执行；native 后端需要本机 C 工具链，未纳入验证），按包分布：
 
 | 包 | 测试数 | 覆盖内容 |
 |---|---|---|
 | 根包（本文件的示例块） | 1 | 快速开始从包外编译并执行，签名一变就失败 |
 | `wire` | 15 | 规范字节向量、选项排序、扩展字节边界、六类拒绝路径、300 例生成式往返 |
-| `blockwise` | 12 | 块选项最小编码、600 字节分块上传、乱序/超大/超限拒绝、SZX 中途缩小 |
+| `blockwise` | 18 | 块选项最小编码、600 字节分块上传、乱序/超大/超限拒绝、SZX 中途缩小 |
 | `observe` | 8 | 注册语义、序号回绕、128 秒窗口、订阅表增删改 |
-| `server` | 28 | 发现与过滤、未知资源、关键选项、分块收发、订阅与通知、重复 CON 去重、ETag 与条件请求、Size1 预检、RST 取消订阅、4.05 方法不允许 |
-| `client` | 19 | 参数表、令牌匹配、空 ACK、RST、退避与放弃、247 秒独立响应超时、NSTART 排队、通知乱序丢弃、RST 与 `Observe: 1` 两种取消方式；另有 2 个黑盒测试只调用公开 API |
+| `server` | 31 | 发现与过滤、未知资源、关键选项、分块收发、订阅与通知、重复 CON 去重、ETag 与条件请求、Size1 预检、RST 取消订阅、4.05 方法不允许 |
+| `client` | 20 | 参数表、令牌匹配、空 ACK、RST、退避与放弃、247 秒独立响应超时、NSTART 排队、通知乱序丢弃、RST 与 `Observe: 1` 两种取消方式；另有 2 个黑盒测试只调用公开 API |
 | `stream` | 15 | Figure 5 向量、8/16 位扩展长度、拆包、多帧、CSM 首帧违规、Ping/Pong 保活与失联、Release/Abort |
 | `crypto` | 13 | FIPS 180-4 摘要、RFC 4231 HMAC、RFC 5869 HKDF、FIPS 197 AES、CCM 往返与篡改拒绝 |
 | `oscore` | 12 | RFC 8613 附录 C 的 C.1–C.5、C.7、C.8 共 7 组官方向量、选项拒绝路径、重放窗口 |
+| `cache` | 11 | Max-Age 新鲜与过期、缺省 60 秒、`Max-Age: 0` 不存、`2.03` 刷新、失败淘汰、按 peer 分键、LRU |
 
 ## 明确不做
 
@@ -227,6 +250,9 @@ moon test --target js
 | RFC 7641 订阅通知 | 完成 |
 | RFC 8323 TCP 与信令 | 完成（§3–§5）；§6 BERT 不做 |
 | RFC 6690 资源发现 | 完成 |
+| RFC 7252 §5.6 客户端缓存 | 完成：Max-Age 新鲜度、ETag 重验证、LRU 上限 |
+| RFC 7967 No-Response | 完成：按响应类抑制，CON 仍回空 ACK |
+| RFC 7959 §3.4 大表示订阅 | 完成：通知只带首块，其余由普通 GET 补齐 |
 | RFC 7252 §4.7 NSTART 与 §4.8 传输参数 | 完成：重传退避、247 秒独立响应超时、单 CON 并发上限 |
 | RFC 8323 连接生命周期 | 完成：CSM 首帧、Ping 保活、`Unresponsive` 判定、Release/Abort |
 | RFC 8613 OSCORE | 完成：附录 C 的 C.1–C.5、C.7、C.8 共 7 组官方向量全部通过；限制见「明确不做」 |

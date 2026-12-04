@@ -618,3 +618,137 @@ test "a method the resource does not implement is 4.05 and the handler never run
     .with_payload(@utf8.encode("v2"))
   assert_eq(server.handle("peer:1", put).unwrap().code().to_dotted(), "2.04")
 }
+
+///|
+test "accept: a format the resource does not offer is 4.06" {
+  let server = Server::new()
+  server.add(
+    Resource::new("/cfg", fn(_req) { Response::text("a=1") }).with_content_format(
+      @wire.CT_TEXT_PLAIN,
+    ),
+  )
+  let base = @wire.Message::new(@wire.Con, @wire.Code::get(), 0x6001, b"\x01").set_uri_path(
+    "/cfg",
+  )
+  let wants_cbor = base.add_option(
+    @wire.CoapOption::uint(@wire.OPT_ACCEPT, @wire.CT_CBOR),
+  )
+  assert_eq(
+    server.handle("peer:1", wants_cbor).unwrap().code().to_dotted(),
+    "4.06",
+  )
+  let wants_text = base.add_option(
+    @wire.CoapOption::uint(@wire.OPT_ACCEPT, @wire.CT_TEXT_PLAIN),
+  )
+  assert_eq(
+    server.handle("peer:1", wants_text).unwrap().code().to_dotted(),
+    "2.05",
+  )
+  // No Accept at all means no preference, so the representation is served.
+  assert_eq(server.handle("peer:1", base).unwrap().code().to_dotted(), "2.05")
+}
+
+///|
+test "no-response: a suppressed class is dropped, the rest still answers" {
+  let server = Server::new()
+  server.add(Resource::new("/t", fn(_req) { Response::text("v") }))
+  // NON request that suppresses 2.xx: nothing goes back at all.
+  let silent = @wire.Message::new(@wire.Non, @wire.Code::get(), 0x6101, b"\x02")
+    .set_uri_path("/t")
+    .add_option(@wire.CoapOption::uint(@wire.OPT_NO_RESPONSE, 2))
+  assert_true(server.handle("peer:1", silent) is None)
+  // The same suppression on a CON request still has to stop retransmission,
+  // so an empty ACK goes back.
+  let confirmed = @wire.Message::new(
+      @wire.Con,
+      @wire.Code::get(),
+      0x6102,
+      b"\x02",
+    )
+    .set_uri_path("/t")
+    .add_option(@wire.CoapOption::uint(@wire.OPT_NO_RESPONSE, 2))
+  let ack = server.handle("peer:1", confirmed).unwrap()
+  assert_eq(ack.typ(), @wire.Ack)
+  assert_eq(ack.code().to_dotted(), "0.00")
+  assert_eq(@wire.hex_encode(ack.token()), "")
+  assert_eq(ack.options().length().to_int(), 0)
+  // Suppressing 4.xx does not suppress a successful response.
+  let only_errors = @wire.Message::new(
+      @wire.Non,
+      @wire.Code::get(),
+      0x6103,
+      b"\x03",
+    )
+    .set_uri_path("/t")
+    .add_option(@wire.CoapOption::uint(@wire.OPT_NO_RESPONSE, 8))
+  let reply = server.handle("peer:1", only_errors).unwrap()
+  assert_eq(reply.code().to_dotted(), "2.05")
+  // And suppressing 4.xx does drop the 4.04.
+  let missing = @wire.Message::new(
+      @wire.Non,
+      @wire.Code::get(),
+      0x6104,
+      b"\x04",
+    )
+    .set_uri_path("/nope")
+    .add_option(@wire.CoapOption::uint(@wire.OPT_NO_RESPONSE, 8))
+  assert_true(server.handle("peer:1", missing) is None)
+}
+
+///|
+test "observe: a large notification carries one block, an ETag and Size2" {
+  let server = Server::new()
+  server.add(
+    Resource::new("/big", fn(_req) {
+      Response::content(@wire.CT_OCTET_STREAM, blob(2500))
+    })
+    .with_observable(true)
+    .with_content_format(@wire.CT_OCTET_STREAM),
+  )
+  let register = get_request("/big").add_option(
+    @wire.CoapOption::uint(@wire.OPT_OBSERVE, 0),
+  )
+  assert_eq(
+    server.handle("peer:1", register).unwrap().code().to_dotted(),
+    "2.05",
+  )
+  let mut counter = 0
+  let notes = server.notifications(
+    "/big",
+    @wire.Code::content(),
+    blob(2500),
+    100,
+    fn() {
+      counter = counter + 1
+      0x7000 + counter
+    },
+  )
+  assert_eq(notes.length().to_int(), 1)
+  let note = notes[0]
+  assert_eq(note.typ(), @wire.Non)
+  // RFC 7959 section 2.6: the notification is the first block only.
+  assert_eq(note.payload().length().to_int(), 1024)
+  let block = @blockwise.Block::from_message(note, @wire.OPT_BLOCK2)
+    .unwrap()
+    .unwrap()
+  assert_eq(block.num(), 0)
+  assert_true(block.more())
+  assert_eq(block.szx(), 6)
+  // The ETag is what lets the client prove all blocks belong together.
+  assert_eq(
+    @wire.hex_encode(note.option(@wire.OPT_ETAG).unwrap().value()),
+    @wire.hex_encode(etag_of(blob(2500))),
+  )
+  assert_eq(note.uint_option(@wire.OPT_SIZE2), Some(2500))
+  // Fetching block 1 is an ordinary GET, without Observe, on a new token.
+  let fetch = get_request("/big").add_option(
+    @blockwise.Block::new(1, false, 6).to_option(@wire.OPT_BLOCK2),
+  )
+  let second = server.handle("peer:1", fetch).unwrap()
+  assert_eq(second.payload().length().to_int(), 1024)
+  assert_eq(
+    @wire.hex_encode(second.payload()),
+    @wire.hex_encode(@wire.slice_bytes(blob(2500), 1024, 2048)),
+  )
+  assert_false(second.has_option(@wire.OPT_OBSERVE))
+}

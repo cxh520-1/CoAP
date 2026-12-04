@@ -1,0 +1,55 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cxh520-1/coap/packages/cache"
+
+import {
+  "cxh520-1/coap/packages/wire",
+}
+
+// Values
+pub const DEFAULT_MAX_AGE : Int32 = 60
+
+pub fn with_validator(@wire.Message, Entry) -> @wire.Message
+
+// Errors
+
+// Types and methods
+pub struct Cache {
+  capacity : Int32
+  mut entries : Array[Entry]
+}
+pub fn Cache::capacity(Self) -> Int32
+pub fn Cache::clear(Self) -> Unit
+pub fn Cache::invalidate(Self, String, String) -> Bool
+pub fn Cache::len(Self) -> Int32
+pub fn Cache::lookup(Self, String, String, Int32) -> Lookup
+pub fn Cache::new() -> Self
+pub fn Cache::revalidate(Self, String, String, @wire.Message, Int32) -> Bool
+pub fn Cache::store(Self, String, String, @wire.Message, Int32) -> Bool
+pub fn Cache::with_capacity(Int32) -> Self
+
+pub struct Entry {
+  peer : String
+  path : String
+  payload : Bytes
+  etag : Bytes
+  content_format : Int32
+  stored_at : Int32
+  max_age : Int32
+}
+pub fn Entry::age(Self, Int32) -> Int32
+pub fn Entry::content_format(Self) -> Int32
+pub fn Entry::etag(Self) -> Bytes
+pub fn Entry::is_fresh(Self, Int32) -> Bool
+pub fn Entry::max_age(Self) -> Int32
+pub fn Entry::payload(Self) -> Bytes
+pub fn Entry::stored_at(Self) -> Int32
+
+pub enum Lookup {
+  Fresh(Entry)
+  Stale(Entry)
+  Miss
+}
+
+// Type aliases
+
+// Traits

@@ -20,6 +20,13 @@ fn show(direction : String, bytes : Bytes, msg : @wire.Message) -> Unit {
 }
 
 ///|
+fn show_head(direction : String, bytes : Bytes, msg : @wire.Message) -> Unit {
+  println(
+    "\{direction} \{pad_right(msg.to_line(), 61)} | \{@wire.hex_encode(@wire.slice_bytes(bytes, 0, 16))}... (\{bytes.length().to_int()} B)",
+  )
+}
+
+///|
 fn pad_right(text : String, width : Int32) -> String {
   let mut out = text
   while out.length() < width {
@@ -340,6 +347,150 @@ fn main {
     Ok(opened) => println("  server read: \{opened.message().to_line()}")
     Err(_) => println("  server rejected the message")
   }
+  banner(
+    "10. A cached representation revalidates instead of re-sending (RFC 7252 5.6)",
+  )
+  let cache = @cache.Cache::new()
+  let fetch = client.request(@wire.Con, @wire.Code::get(), "/sensors/temp", now)
+  let fetch_wire = fetch.encode().unwrap()
+  let cache_reply_wire = server
+    .handle_wire(remote, fetch_wire)
+    .unwrap()
+    .unwrap()
+  let cache_reply = @wire.Message::decode(cache_reply_wire).unwrap()
+  show("C->S", fetch_wire, fetch)
+  show("S->C", cache_reply_wire, cache_reply)
+  let stored = cache.store(remote, "/sensors/temp", cache_reply, now)
+  let tag_hex = match cache.lookup(remote, "/sensors/temp", now) {
+    @cache.Fresh(entry) => @wire.hex_encode(entry.etag())
+    @cache.Stale(entry) => @wire.hex_encode(entry.etag())
+    @cache.Miss => "-"
+  }
+  println("  stored=\{stored} entries=\{cache.len()} etag=\{tag_hex}")
+  // Sixty seconds later the entry is stale, so its ETag goes back instead of a
+  // plain GET: that is what turns a refetch into a 2.03.
+  let later = now + 61000
+  let mut stale_age = -1
+  let mut conditional : @wire.Message? = None
+  match cache.lookup(remote, "/sensors/temp", later) {
+    @cache.Stale(entry) => {
+      stale_age = entry.age(later)
+      conditional = Some(
+        @cache.with_validator(
+          client.request(@wire.Con, @wire.Code::get(), "/sensors/temp", later),
+          entry,
+        ),
+      )
+    }
+    @cache.Fresh(entry) => stale_age = entry.age(later)
+    @cache.Miss => ()
+  }
+  println("  at +61 s the entry is stale: age=\{stale_age} s, max-age=60 s")
+  let conditional_msg = conditional.unwrap()
+  let conditional_wire = conditional_msg.encode().unwrap()
+  let valid_wire = server
+    .handle_wire(remote, conditional_wire)
+    .unwrap()
+    .unwrap()
+  let valid_msg = @wire.Message::decode(valid_wire).unwrap()
+  show("C->S", conditional_wire, conditional_msg)
+  show("S->C", valid_wire, valid_msg)
+  println(
+    "  payload returned: \{valid_msg.payload().length().to_int()} bytes; revalidated=\{cache.revalidate(remote, "/sensors/temp", valid_msg, later)}",
+  )
+
+  banner(
+    "11. Observe a 6 KiB representation: one block per notification (RFC 7959 3.4)",
+  )
+  let big_server = @server.Server::new()
+  big_server.add(
+    @server.Resource::new("/firmware", fn(_request) {
+      @server.Response::content(@wire.CT_OCTET_STREAM, payload_of(6144))
+    })
+    .with_title("Firmware image")
+    .with_content_format(@wire.CT_OCTET_STREAM)
+    .with_type("application/octet-stream")
+    .with_observable(true),
+  )
+  let big_client = @client.Client::new()
+  let watch = big_client.observe("/firmware", now)
+  let watch_wire = watch.encode().unwrap()
+  let watch_reply_wire = big_server
+    .handle_wire(remote, watch_wire)
+    .unwrap()
+    .unwrap()
+  let watch_reply = @wire.Message::decode(watch_reply_wire).unwrap()
+  show("C->S", watch_wire, watch)
+  show_head("S->C", watch_reply_wire, watch_reply)
+  let observe_value = match watch_reply.uint_option(@wire.OPT_OBSERVE) {
+    Some(value) => "\{value}"
+    None => "-"
+  }
+  println(
+    "  the registration already answers with one block: \{watch_reply.payload().length().to_int()} bytes, observe=\{observe_value}",
+  )
+  let mut note_mid = 0x7800
+  let notes = big_server.notifications(
+    "/firmware",
+    @wire.Code::content(),
+    payload_of(6144),
+    now + 30,
+    fn() {
+      note_mid = note_mid + 1
+      note_mid
+    },
+  )
+  assert_true(notes.length().to_int() == 1)
+  let note = notes[0]
+  let note_wire = note.encode().unwrap()
+  show_head("S->C", note_wire, note)
+  let note_block = @blockwise.Block::from_message(note, @wire.OPT_BLOCK2)
+    .unwrap()
+    .unwrap()
+  let flag = if note_block.more() { "1" } else { "0" }
+  let size2_text = match note.uint_option(@wire.OPT_SIZE2) {
+    Some(value) => "\{value}"
+    None => "-"
+  }
+  println(
+    "  notification = block \{note_block.num()}/\{flag}/\{note_block.size()}, size2=\{size2_text}",
+  )
+  // Fetch the remaining blocks with ordinary GETs on their own tokens, letting
+  // the collector check that every block carries the same ETag.
+  let collector = @blockwise.Block2Collector::new()
+  let _ = collector.push(note)
+  let total_blocks = @blockwise.block_count(6144, note_block.szx())
+  let mut next_num = collector.expected_num()
+  let mut watched : Bytes? = None
+  while next_num < total_blocks {
+    let request = big_client.block_request(
+      "/firmware",
+      next_num,
+      note_block.szx(),
+      now + 31 + next_num,
+    )
+    let wire = request.encode().unwrap()
+    let reply_wire = big_server.handle_wire(remote, wire).unwrap().unwrap()
+    let reply = @wire.Message::decode(reply_wire).unwrap()
+    let more = match @blockwise.Block::from_message(reply, @wire.OPT_BLOCK2) {
+      Ok(Some(block)) => block.more()
+      _ => false
+    }
+    println(
+      "  block \{next_num} via token \{@wire.hex_encode(request.token())}: \{reply.payload().length().to_int()} bytes, more=\{more}",
+    )
+    match collector.push(reply) {
+      Ok(@blockwise.Complete(body)) => watched = Some(body)
+      Err(err) => abort("blocks must reassemble: \{err}")
+      _ => ()
+    }
+    next_num = next_num + 1
+  }
+  let body = watched.unwrap()
+  println(
+    "  reassembled \{body.length().to_int()} bytes under one ETag, checksum \{checksum(body)}",
+  )
+
   println("")
 
   println(

@@ -1,3 +1,4 @@
+
 === 1. CoRE Link Format discovery ===
 C->S CON mid=0 GET tok=00000000 path=/.well-known/core payload=0B  | 4401000000000000bb2e77656c6c2d6b6e6f776e04636f7265
 S->C ACK mid=0 2.05 Content tok=00000000 path=/ payload=214B       | 644500000000000044027ddd2d8128ff3c2f73656e736f72732f74656d703e3b72743d2274656d70657261747572652d63223b63743d303b7469746c653d22526f6f6d2074656d7065726174757265223b6f62732c3c2f636f6e6669673e3b72743d226170706c69636174696f6e2f6f637465742d73747265616d223b63743d34323b7469746c653d2244657669636520636f6e66696775726174696f6e222c3c2f6669726d776172653e3b72743d226170706c69636174696f6e2f6f637465742d73747265616d223b63743d34323b7469746c653d224669726d7761726520696d61676522
@@ -22,8 +23,8 @@ S->C ACK mid=0 2.05 Content tok=00000000 path=/ payload=214B       | 64450000000
 C->S CON mid=7 GET tok=00000007 path=/sensors/temp payload=0B      | 4401000700000007605773656e736f72730474656d70
 S->C ACK mid=7 2.05 Content tok=00000007 path=/ payload=6B         | 6445000700000007445887cf3f2060ff32312e352043
   observers for /sensors/temp: 1
-S->C NON mid=28673 2.05 Content tok=00000007 path=/ payload=6B     | 5445700100000007610160ff32322e352043
-S->C NON mid=28674 2.05 Content tok=00000007 path=/ payload=6B     | 5445700200000007610260ff32332e352043
+S->C NON mid=28673 2.05 Content tok=00000007 path=/ payload=6B     | 544570010000000744210aed05210160ff32322e352043
+S->C NON mid=28674 2.05 Content tok=00000007 path=/ payload=6B     | 544570020000000744b88bfe8a210260ff32332e352043
 
 === 5. Loss and retransmission ===
 C->S CON mid=8 GET tok=00000008 path=/sensors/temp payload=0B      | 4401000800000008b773656e736f72730474656d70
@@ -59,4 +60,26 @@ S->C ACK mid=8 2.05 Content tok=00000008 path=/ payload=6B         | 64450008000
   the GET method and the path are inside the ciphertext; the token and the class U options stay visible
   server read: CON mid=23839 GET tok=00003974 path=/sensors/temp payload=0B
 
-done: 1 exchange(s) still open - the observe subscription by design, everything else was retired by its response
+=== 10. A cached representation revalidates instead of re-sending (RFC 7252 5.6) ===
+C->S CON mid=9 GET tok=00000009 path=/sensors/temp payload=0B      | 4401000900000009b773656e736f72730474656d70
+S->C ACK mid=9 2.05 Content tok=00000009 path=/ payload=6B         | 644500090000000944b88bfe8a80ff32332e352043
+  stored=true entries=1 etag=b88bfe8a
+  at +61 s the entry is stale: age=61 s, max-age=60 s
+C->S CON mid=10 GET tok=0000000a path=/sensors/temp payload=0B     | 4401000a0000000a44b88bfe8a7773656e736f72730474656d70
+S->C ACK mid=10 2.03 Valid tok=0000000a path=/ payload=0B          | 6443000a0000000a44b88bfe8a
+  payload returned: 0 bytes; revalidated=true
+
+=== 11. Observe a 6 KiB representation: one block per notification (RFC 7959 3.4) ===
+C->S CON mid=0 GET tok=00000000 path=/firmware payload=0B          | 440100000000000060586669726d77617265
+S->C ACK mid=0 2.05 Content tok=00000000 path=/ payload=1024B      | 64450000000000004458049d5220612a... (1046 B)
+  the registration already answers with one block: 1024 bytes, observe=0
+S->C NON mid=30721 2.05 Content tok=00000000 path=/ payload=1024B  | 54457801000000004458049d52210161... (1047 B)
+  notification = block 0/1/1024, size2=6144
+  block 1 via token 00000001: 1024 bytes, more=true
+  block 2 via token 00000002: 1024 bytes, more=true
+  block 3 via token 00000003: 1024 bytes, more=true
+  block 4 via token 00000004: 1024 bytes, more=true
+  block 5 via token 00000005: 1024 bytes, more=false
+  reassembled 6144 bytes under one ETag, checksum 96021
+
+done: 3 exchange(s) still open - the observe subscription by design, everything else was retired by its response

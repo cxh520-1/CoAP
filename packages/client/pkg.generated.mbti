@@ -18,6 +18,7 @@ pub struct Client {
   mut exchanges : Array[Exchange]
 }
 pub fn Client::acknowledge(@wire.Message) -> @wire.Message?
+pub fn Client::block_request(Self, String, Int32, Int32, Int32) -> @wire.Message
 pub fn Client::cancel_observe(Self, Bytes) -> @wire.Message?
 pub fn Client::deregister(Self, String, Bytes, Int32) -> @wire.Message
 pub fn Client::in_flight(Self) -> Int32

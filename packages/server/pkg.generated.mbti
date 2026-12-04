@@ -19,6 +19,8 @@ pub const METHOD_PUT : Int32 = 2
 
 pub fn etag_of(Bytes) -> Bytes
 
+pub fn suppressed(@wire.Message, @wire.Code) -> Bool
+
 pub fn unknown_critical_option(@wire.Message) -> Int32?
 
 // Errors
