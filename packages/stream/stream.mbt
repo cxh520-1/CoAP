@@ -277,6 +277,9 @@ pub(all) enum Health {
   Checking
   /// A Ping was not answered in time: treat the connection as half-open.
   Unresponsive
+  /// A Release was sent or received: the connection is draining and no new
+  /// requests should start.
+  Closing
   /// The connection is already closed.
   Closed
 }
@@ -478,7 +481,7 @@ pub fn Connection::health(self : Connection, now : Int32) -> Health {
     return Closed
   }
   if self.state == Closing {
-    return Checking
+    return Closing
   }
   if self.ping_sent_at >= 0 {
     if now - self.ping_sent_at >= PONG_TIMEOUT {

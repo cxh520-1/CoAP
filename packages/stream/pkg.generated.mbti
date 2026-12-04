@@ -80,6 +80,7 @@ pub(all) enum Health {
   Alive
   Checking
   Unresponsive
+  Closing
   Closed
 }
 

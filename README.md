@@ -80,7 +80,7 @@ Sans-IO 意味着「什么时候发什么」必须由调用方驱动。分工如
 | 订阅新鲜度 | 按 RFC 7641 §3.4 丢弃乱序通知，返回 `Stale` | 只把 `Reply` 交给应用 |
 | 取消订阅 | `cancel_observe` 生成引用最后一条通知 Message ID 的 Reset，`deregister` 生成 `GET + Observe: 1` | 发出返回的报文 |
 | TCP 握手 | CSM 之前收到应用报文即判 `ProtocolViolation`，状态转 `Closing` | 收到后发 `abort_message` 并关闭连接 |
-| TCP 保活 | `ping_due(now)` 给出该发的 Ping，`health(now)` 给出 `Alive` / `Checking` / `Unresponsive` | 定时调用两者；`Unresponsive` 时断开并通知上层 |
+| TCP 保活 | `ping_due(now)` 给出该发的 Ping，`health(now)` 给出 `Alive` / `Checking` / `Unresponsive` / `Closing` / `Closed` | 定时调用两者；`Unresponsive` 时断开并通知上层 |
 | 关闭 | `start_closing` / `close` 只记状态 | 发 `release()` / `abort_message()`，关闭 fd |
 
 一句话：**库不做计时也不做 I/O，把「该做什么」变成返回值；时钟、重发、断开由调用方执行。**

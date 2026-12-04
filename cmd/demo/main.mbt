@@ -52,6 +52,7 @@ fn health_text(health : @stream.Health) -> String {
     @stream.Alive => "alive"
     @stream.Checking => "checking"
     @stream.Unresponsive => "unresponsive"
+    @stream.Closing => "closing"
     @stream.Closed => "closed"
   }
 }

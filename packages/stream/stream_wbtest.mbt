@@ -224,8 +224,9 @@ test "release drains the connection and abort closes it" {
     _ => abort("expected a release")
   }
   assert_eq(connection.state(), Closing)
-  // A closing connection never starts a new probe.
+  // A closing connection never starts a new probe and is not reported alive.
   assert_true(connection.ping_due(120000) is None)
+  assert_eq(connection.health(30), Closing)
   match connection.on_message(abort_message("bye"), 20) {
     Abort(text) => assert_eq(text, "bye")
     _ => abort("expected an abort")
