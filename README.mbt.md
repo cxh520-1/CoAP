@@ -237,6 +237,31 @@ async fn main {
 
 服务端那一侧不必手写循环：`ServerEndpoint::run` 每个连接开一个任务，`Conn` 负责 CSM、分帧、Ping 与关闭；要观察单个连接时用 `accept` 拿 `Conn`，自己调 `Conn::run` 或 `Conn::requests`。
 
+TLS 与 DTLS 的端点与它们同形，只多一个预共享密钥：`psk` 是密钥，`identity` 是本端在 `ClientKeyExchange` 里报的身份，`hint` 是服务端给出的身份提示（可为空），`seed` 供本端随机数与 DTLS Cookie 派生——`packages/tls` 自己没有熵源，随机数一律由调用方给，这样测试可以复现每一字节。
+
+```moonbit
+async fn main {
+  let psk = b"a pre-shared key"
+  let server = @server.Server::new()
+  server.add(@server.Resource::new("/hello", fn(_req) { @server.Response::text("hi") }))
+  let listener = @tcp.TlsServerEndpoint::bind(
+    server, "0.0.0.0:5684", psk~, hint=b"", seed=@crypto.sha256(b"seed"),
+  )
+  let client = @tcp.TlsClientEndpoint::connect(
+    "127.0.0.1:5684", psk~, identity=b"thermostat", seed=@crypto.sha256(b"seed"),
+  )
+  @async.with_task_group() <| group => {
+    group.spawn(() => listener.run(idle_ms=500, max_connections=1))
+    let reply = client.get("/hello").unwrap()
+    println(reply.code().to_dotted())        // 2.05
+  }
+}
+```
+
+把 `@tcp.TlsServerEndpoint` / `@tcp.TlsClientEndpoint` 换成 `@udp.SecureServerEndpoint` / `@udp.SecureClientEndpoint` 就是 CoAP over DTLS：`connect` 不再等握手，第一次 `get` 会先把 Cookie 交换与握手走完；`get` 返回 `Message?`，因为数据报路径上没有「连接」可以保证应答一定到来。
+
+握手失败不静默降级：密钥不匹配时客户端得到 `is_established() == false` 与一句 `error()`，服务端一个 CoAP 字节都不会看到——两端都在记录层就停下了，这一点由两个 native 测试分别断言。
+
 ## 实现要点
 
 这些位置是最容易写错、也是本仓库测试重点覆盖的地方：
@@ -279,6 +304,16 @@ async fn main {
 | 大表示的通知 | 表示超过一个块时，通知只带第一块加 `Block2: 0/1/SZX`、`Size2` 与 ETag；客户端用普通 GET 取剩余块 | `server/server.mbt` |
 | Block2 重组 | 按块自身的 NUM×SIZE 定位，ETag 中途变化即判失败，绝不把两个表示的块拼在一起 | `blockwise/collect.mbt` |
 | 缓存新鲜度 | 只存 `2.05` 且带载荷的响应，`Max-Age` 缺失按 60 秒，`Max-Age: 0` 不存；`2.03` 只刷新时间不换载荷 | `cache/cache.mbt` |
+| hello 的版本字段 | DTLS 的 hello 里写 DTLS 1.2（`0xFEFD`），TLS 的写 TLS 1.2（`0x0303`）；两者共用同一套 handshake 编码，只有这个字段不同，写错时对端直接拒绝协商而不是报格式错 | `tls/handshake.mbt` |
+| 随机数的角色顺序 | 密钥块派生永远按「client_random 在前」；服务端若按「自己的在前」传参，扩展开启时 master secret 一致、密钥块不一致，所有记录在解密时才失败 | `tls/session.mbt` |
+| 扩展主密钥的截断点 | 转录哈希算到 ClientKeyExchange 为止（RFC 7627 §4）；早一步或晚一步都会得到另一把 master secret | `tls/session.mbt` |
+| CCM 的 nonce 与 AAD | 4 字节固定 IV 拼 8 字节 explicit（epoch‖seq）成 13 字节 nonce；AAD 是 `seq‖type‖version‖length`，且 explicit 必须与记录上的序号相同 | `tls/record.mbt` |
+| 空的重协商声明 | 每个 hello 都带空的 `renegotiation_info`（RFC 5746）；OpenSSL 不接受沉默的对端 | `tls/handshake.mbt` |
+| DTLS Cookie | `HelloVerifyRequest` 不进转录、占消息序号 0；Cookie 是 HMAC-SHA-256 前 16 字节，服务器不为此分配任何状态 | `tls/dtls.mbt` |
+| DTLS 重传 | flight 1 秒起倍增重发，重发时记录序号递增而握手序号不变，对端据此区分「重传」与「重放」 | `tls/dtls.mbt` |
+| DTLS 重放窗口 | 32 位滑动窗口；序号落后 32 以上或已见过的记录直接丢弃，不再解密 | `tls/dtls.mbt` |
+| 一记录一消息 | CoAP over DTLS 下每条记录恰好一条 CoAP 消息，所以解密结果按记录逐条交付，绝不拼接 | `udp/dtls_endpoint.mbt` |
+| 握手先于 CSM | CoAP over TLS 上先完成 TLS 握手，再走 RFC 8323 的 CSM；两层握手顺序颠倒时，对端会把 CSM 当成明文帧 | `tcp/tls_endpoint.mbt` |
 
 ## 测试
 
@@ -342,6 +377,8 @@ moon test --target native    # needs a C toolchain; opens real sockets
 | OSCORE + Observe 通知链 | 完成：通知自带 PIV，不重复 kid（附录 C.8） |
 | 真实 UDP socket 适配器 | 完成：`packages/udp`，native 后端，3 个回环测试 + `cmd/udp-demo` |
 | 真实 TCP socket 适配器 | 完成：`packages/tcp`，native 后端，5 个回环测试 + `cmd/tcp-interop` |
+| TLS 1.2 / DTLS 1.2（PSK） | 完成：`packages/tls`，`TLS_PSK_WITH_AES_128_CCM_8` 一套；没有证书与 DH，见「明确不做」 |
+| CoAP over TLS / over DTLS 端点 | 完成：`packages/tcp/tls_endpoint.mbt` 与 `packages/udp/dtls_endpoint.mbt`，各 2 个 native 测试 |
 | 与 aiocoap 的双向互通 | 完成：CI 每次运行都做两个方向，GET 与 POST 均通过 |
 
 ## 许可
