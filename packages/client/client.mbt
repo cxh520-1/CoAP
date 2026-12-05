@@ -658,3 +658,31 @@ fn Client::remove(self : Client, index : Int32) -> Unit {
   }
   self.exchanges = kept
 }
+
+///|
+/// The earliest deadline among exchanges that still expect the clock to move,
+/// on the same millisecond base the caller passes to `tick`.  `None` when
+/// nothing is pending, which lets an event loop block on its socket instead of
+/// polling at a fixed interval.
+///
+/// Deferred exchanges are skipped: they are waiting for a free NSTART slot, not
+/// for time.  An acknowledged observation is skipped too: notifications may be
+/// hours apart, and its stored deadline only marks when the exchange may be
+/// forgotten, which `tick` already handles.
+pub fn Client::next_deadline(self : Client) -> Int32? {
+  let mut earliest : Int32? = None
+  for exchange in self.exchanges {
+    if exchange.is_deferred() {
+      continue
+    }
+    if exchange.is_observing() && exchange.is_acked() {
+      continue
+    }
+    let deadline = exchange.deadline()
+    earliest = match earliest {
+      None => Some(deadline)
+      Some(current) => Some(if deadline < current { deadline } else { current })
+    }
+  }
+  earliest
+}

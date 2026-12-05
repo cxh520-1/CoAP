@@ -40,9 +40,10 @@ CoAP 的难点几乎都不在收发字节，而在状态机：重传定时器该
 | `packages/stream` | RFC 8323 帧与信令 | 否 |
 | `packages/crypto` | SHA-256 / HMAC / HKDF / AES-128 / CCM | 否 |
 | `packages/oscore` | OSCORE 选项、密钥上下文、消息封装、重放窗口 | 否 |
+| `packages/udp` | 把状态机的返回值变成 socket 调用，把收到的字节交回状态机 | 是（仅 native） |
 | 使用方 | 收字节、调 `handle` / `tick`、发字节 | 是 |
 
-收益是可验证性：本仓库 144 个测试全部不依赖网络，其中包含「丢包后重传」「分块乱序被拒」「订阅序号回绕」这类只有靠状态注入才能稳定复现的场景。
+收益是可验证性：本仓库 147 个测试里有 144 个不依赖网络，其中包含「丢包后重传」「分块乱序被拒」「订阅序号回绕」这类只有靠状态注入才能稳定复现的场景。剩下 3 个反过来证明另一件事——`packages/udp` 打开真实 socket，让这些字节确实离开进程再回来。
 
 生成式测试是其中一例：`packages/wire/generative_wbtest.mbt` 用固定种子随机构造 300 条报文，选项值长度只取 0/12/13/14/268/269 这些扩展字节的边界，校验「编码→解码→再编码」三步的字节完全一致。种子固定，失败可复现。
 
@@ -58,10 +59,12 @@ packages/stream       RFC 8323         TCP 帧、CSM / Ping / Pong / Release / A
 packages/crypto       —                SHA-256、HMAC、HKDF、AES-128、AES-CCM
 packages/oscore       RFC 8613         OSCORE 选项、密钥派生、封装解封装、重放窗口
 packages/cache        RFC 7252 §5.6   客户端缓存、Max-Age 新鲜度、ETag 重验证、LRU 淘汰
+packages/udp          —               native UDP 端点：把 wire 字节交给 socket，把 socket 字节交给状态机
 cmd/demo              —               完整会话的报文轨迹演示
+cmd/udp-demo          —               同一会话跑在真实回环 socket 上的演示
 ```
 
-依赖方向是单向的：`wire` 与 `crypto` 都没有内部依赖，`blockwise` / `observe` 只依赖 `wire`；`server` 依赖 `wire` / `blockwise` / `observe`，并借用 `crypto` 的 SHA-256 生成 ETag；`client` 依赖 `wire` / `blockwise` / `observe`（订阅新鲜度判定复用同一份规则）；`stream` 只依赖 `wire`，`oscore` 依赖 `wire` 与 `crypto`，`cache` 只依赖 `wire`——它保存的是已经到手的表示，不需要知道它是怎么采到的。`crypto` 不依赖 `wire`，因此可以被其他需要哈希或 AEAD 的项目单独引用。
+依赖方向是单向的：`wire` 与 `crypto` 都没有内部依赖，`blockwise` / `observe` 只依赖 `wire`；`server` 依赖 `wire` / `blockwise` / `observe`，并借用 `crypto` 的 SHA-256 生成 ETag；`client` 依赖 `wire` / `blockwise` / `observe`（订阅新鲜度判定复用同一份规则）；`stream` 只依赖 `wire`，`oscore` 依赖 `wire` 与 `crypto`，`cache` 只依赖 `wire`——它保存的是已经到手的表示，不需要知道它是怎么采到的。`crypto` 不依赖 `wire`，因此可以被其他需要哈希或 AEAD 的项目单独引用。`udp` 在最外层，依赖 `client` / `server` / `blockwise` 与 `moonbitlang/async`，并且只在 native 后端构建——协议核心不因它的存在而依赖平台。
 
 ## 标准依据
 
@@ -88,16 +91,16 @@ Mooncakes 上已有 `sujy123456/mooncoap@0.1.1`（2026-10-04 发布）。两个�
 | 订阅 RFC 7641 | 不支持 | `packages/observe`：序号回绕 + 128 秒窗口、RST 与 `Observe: 1` 取消 |
 | TCP 承载 RFC 8323 | 不支持 | `packages/stream`：三段扩展长度、CSM 首帧、Ping 保活、Release/Abort |
 | 端到端加密 RFC 8613 | 不支持（README：「无加密与认证」） | `packages/oscore` + `packages/crypto`：自实现 SHA-256 / HMAC / HKDF / AES-128 / CCM |
-| socket 层 | 自带 native UDP，依赖 `moonbitlang/async`，默认 native | 不含 socket 代码；wasm / wasm-gc / js 三后端 |
+| socket 层 | 自带 native UDP 端点，依赖 `moonbitlang/async`，默认 native | `packages/udp` 同样提供 native UDP 端点；协议核心仍是 sans-IO，wasm / wasm-gc / js 三后端也照常构建 |
 | 响应缓存 | LRU + Max-Age + `2.03` 重验证 | `packages/cache`：同样的 Max-Age 与 `2.03` 重验证，另有 LRU 上限 |
 | 内容协商 | `Accept` 支持单表示 | 声明格式与 `Accept` 比对，不符回 `4.06` |
 | 响应类抑制 RFC 7967 | 未实现（选项 258 不在选项表） | `No-Response` 位图抑制，CON 仍回空 ACK |
 | 大表示订阅 RFC 7959 §3.4 | 结构上不可能（无 Observe / Blockwise） | 通知只带首块 + `Block2` + `Size2` + ETag，其余由普通 GET 补齐 |
 | 外部互通 | 有 aiocoap 双向互通脚本 | 无；以规范附录字节与 demo 线上字节作为证据 |
 
-反过来它也做了本库没做的两件事——真实 UDP 端点与跨实现互通，本库不声称具备，见下方「明确不做」与路线图。
+反过来它做了一件本库仍没做的事——与 aiocoap 的跨实现互通，本库不声称具备，见下方「明确不做」与路线图。（本版补上了 `packages/udp`，socket 层不再是一边倒的差距。）
 
-左列的「不支持」经过源码核对，不是转述文档：0.1.1 的已知选项表（`options.mbt`）只登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / 35 / 60，没有 6（Observe）、9（OSCORE）、23（Block2）、27（Block1）；未登记的关键选项按 `Unsupported("unknown critical option")` 拒绝；全仓库检索不到 Blockwise 状态、RFC 7641 订阅、`CSM` / `Ping` / `Pong` 信令与任何对称密码实现。它的测试规模是 57 个 `test` 块、默认 `preferred_target = "native"`；本库是 144 个测试、wasm / wasm-gc / js 三后端。
+左列的「不支持」经过源码核对，不是转述文档：0.1.1 的已知选项表（`options.mbt`）只登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / 35 / 60，没有 6（Observe）、9（OSCORE）、23（Block2）、27（Block1）；未登记的关键选项按 `Unsupported("unknown critical option")` 拒绝；全仓库检索不到 Blockwise 状态、RFC 7641 订阅、`CSM` / `Ping` / `Pong` 信令与任何对称密码实现。它的测试规模是 57 个 `test` 块、默认 `preferred_target = "native"`；本库是 147 个测试，144 个跑在 wasm / wasm-gc / js 三后端，3 个跑在 native 的真实 socket 上。
 
 ## 生命周期与责任边界
 
@@ -115,15 +118,18 @@ Sans-IO 意味着「什么时候发什么」必须由调用方驱动。分工如
 | TCP 保活 | `ping_due(now)` 给出该发的 Ping，`health(now)` 给出 `Alive` / `Checking` / `Unresponsive` / `Closing` / `Closed` | 定时调用两者；`Unresponsive` 时断开并通知上层 |
 | 关闭 | `start_closing` / `close` 只记状态 | 发 `release()` / `abort_message()`，关闭 fd |
 
-一句话：**库不做计时也不做 I/O，把「该做什么」变成返回值；时钟、重发、断开由调用方执行。**
+一句话：**协议核心不做计时也不做 I/O，把「该做什么」变成返回值；时钟、重发、断开由调用方执行。**
+
+`packages/udp` 是这张表右侧那一列的默认实现，不是例外：它只是把「收字节、看返回值、发字节」这三步写好了，状态机一行没动。不想自己写这段胶水就用它，想接别的运行时（KCP、串口、模拟器）就照这张表自己实现，两者可以共存。
 
 ## 运行演示
 
 ```bash
-moon run cmd/demo
+moon run cmd/demo        # 进程内，纯 sans-IO
+moon run cmd/udp-demo    # 真实回环 socket，native 后端
 ```
 
-演示在一个进程内跑完十一段真实会话，每段都打印线上字节：
+`cmd/demo` 在一个进程内跑完十一段真实会话，每段都打印线上字节：
 
 ```
 === 2. GET with a block-wise download of a 6 KiB representation ===
@@ -162,6 +168,33 @@ S->C ACK mid=10 2.03 Valid tok=0000000a path=/ payload=0B          | 6443000a000
 ```
 
 `cmd/demo` 覆盖发现、分块下载、分块上传、订阅、丢包重传、TCP 帧、TCP 保活、CSM 违规、OSCORE、缓存重验证、大表示的订阅分块十一个场景，可直接录制为演示视频；完整输出见 [`docs/demo.txt`](docs/demo.txt)，上面这段就是从那个文件里摘的。
+
+`cmd/udp-demo` 是同一套协议换一条通路：服务端真的 `bind` 在 127.0.0.1 的临时端口上，客户端真的向它发包，一个 GET 加一次 24 块的 6 KiB 下载，末尾打印 socket 层面收到的数据报数与应答数。它证明的是「字节确实出去了」，`cmd/demo` 证明的是「字节是对的」，两者不重叠。
+
+## 在真实 socket 上使用
+
+`packages/udp` 把上面的分工落地，只在 native 后端构建（`moonbitlang/async` 的 UDP 端点如此）。库的其余部分仍可在 wasm / wasm-gc / js 上跑，不受影响：
+
+```moonbit
+async fn main {
+  let server = @server.Server::new()
+  server.add(
+    @server.Resource::new("/sensors/temp", fn(_req) {
+      @server.Response::text("21.5 C")
+    }),
+  )
+  let listener = @udp.ServerEndpoint::bind(server, "0.0.0.0:5683")
+  let client = @udp.ClientEndpoint::connect("127.0.0.1:5683")
+  @async.with_task_group() <| group => {
+    group.spawn(() => listener.run())
+    let reply = client.get("/sensors/temp").unwrap()
+    println(reply.code().to_dotted())          // 2.05
+    println(@utf8.decode(reply.payload()))     // 21.5 C
+  }
+}
+```
+
+需要整段表示时用 `ClientEndpoint::get_whole`，它按 `Block2` 逐块取回并按 ETag 校验，块大小由服务端决定；需要自己发特殊请求（`Observe`、`No-Response`）时用 `client.client()` 拿到状态机，构造报文后交给 `drive`，`ClientEndpoint::clock()` 就是该给的时间戳。
 
 ## 实现要点
 
@@ -208,9 +241,10 @@ S->C ACK mid=10 2.03 Valid tok=0000000a path=/ payload=0B          | 6443000a000
 moon test                    # wasm, the default target
 moon test --target wasm-gc
 moon test --target js
+moon test --target native    # needs a C toolchain; opens real sockets
 ```
 
-当前 144 个测试，在上述三个后端各自全部通过（CI 逐一执行；native 后端需要本机 C 工具链，未纳入验证），按包分布：
+当前 147 个测试。144 个在 wasm / wasm-gc / js 三个后端各自全部通过；另外 3 个只在 native 上运行，因为它们真的要绑定端口、收发数据报。CI 在 ubuntu-latest 上逐条执行（`native` 用系统 gcc；`moonbitlang/async` 的 Windows 后端只支持 MSVC，所以本机 Windows 检出跑不了 native，这条命令以 CI 结果为准）。按包分布：
 
 | 包 | 测试数 | 覆盖内容 |
 |---|---|---|
@@ -224,6 +258,7 @@ moon test --target js
 | `crypto` | 13 | FIPS 180-4 摘要、RFC 4231 HMAC、RFC 5869 HKDF、FIPS 197 AES、CCM 往返与篡改拒绝 |
 | `oscore` | 12 | RFC 8613 附录 C 的 C.1–C.5、C.7、C.8 共 7 组官方向量、选项拒绝路径、重放窗口 |
 | `cache` | 11 | Max-Age 新鲜与过期、缺省 60 秒、`Max-Age: 0` 不存、`2.03` 刷新、失败淘汰、按 peer 分键、LRU |
+| `udp` | 3 | 回环 socket 上的 GET 往返；畸形数据报被丢弃后仍继续服务；6 KiB 表示经 24 个块取回并逐字节比对 |
 
 ## 明确不做
 
@@ -238,7 +273,7 @@ moon test --target js
 - **Class I 选项的完整性保护**：RFC 8613 §4.1.2 明确「目前没有定义任何 Class I 选项」，因此 `aad_array` 的 `options` 字段恒为空。若将来注册了 Class I 选项，`oscore/message.mbt` 的 AAD 构造需要补上这一项，本库不会静默降级。
 - **多上下文路由**：一个 `SecurityContext` 对应一对端点。`kid context` 的字段在编解码里已支持，但本库不维护「多个 context 按 kid 选择」的注册表，调用方需要自己按 kid 分派。
 - **转发代理**：不做 CoAP-to-CoAP 代理（RFC 8613 §10）。本库只处理端点侧。
-- **socket 适配器**：库不做 I/O，也不附属任何 UDP/TCP 绑定；`moon run cmd/demo` 在进程内搬运字节，不打开端口。
+- **TCP 与 TLS 的 socket 适配**：`packages/udp` 只覆盖 UDP。RFC 8323 的帧与信令已在 `stream` 包里完成并有测试，但没有配套的 TCP 适配器；DTLS 与 TLS 仍按上面第一条留给传输层。
 - **跨实现互通测试**：未与 aiocoap、libcoap 等实现做过在线握手。现有证据是 RFC 附录字节、300 例生成式往返与 demo 打印的线上字节，不是「与某实现互通成功」。
 
 ## 路线图
@@ -257,7 +292,7 @@ moon test --target js
 | RFC 8323 连接生命周期 | 完成：CSM 首帧、Ping 保活、`Unresponsive` 判定、Release/Abort |
 | RFC 8613 OSCORE | 完成：附录 C 的 C.1–C.5、C.7、C.8 共 7 组官方向量全部通过；限制见「明确不做」 |
 | OSCORE + Observe 通知链 | 完成：通知自带 PIV，不重复 kid（附录 C.8） |
-| 真实 UDP socket 适配器 | 待定，取决于 MoonBit 异步运行时成熟度 |
+| 真实 UDP socket 适配器 | 完成：`packages/udp`，native 后端，3 个回环测试 + `cmd/udp-demo` |
 
 ## 许可
 

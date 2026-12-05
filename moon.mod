@@ -21,3 +21,7 @@ keywords = [
 preferred_target = "wasm"
 
 description = "CoAP toolkit for MoonBit: RFC 7252 message and option codecs, resource server and client, block-wise transfer, observe and OSCORE."
+
+import {
+  "moonbitlang/async@0.22.4",
+}

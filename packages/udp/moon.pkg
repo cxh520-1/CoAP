@@ -1,0 +1,16 @@
+import {
+  "moonbitlang/async",
+  "moonbitlang/async/socket",
+  "cxh520-1/coap/packages/wire",
+  "cxh520-1/coap/packages/blockwise",
+  "cxh520-1/coap/packages/client",
+  "cxh520-1/coap/packages/server",
+}
+
+import {
+  "moonbitlang/async/socket",
+  "moonbitlang/async",
+  "moonbitlang/core/encoding/utf8",
+} for "wbtest"
+
+supported_targets = "native"
