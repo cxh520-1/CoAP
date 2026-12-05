@@ -147,11 +147,14 @@ jobs:
             "$RUNNER_TEMP/libcoap"
           cd "$RUNNER_TEMP/libcoap"
           ./autogen.sh
-          ./configure --disable-documentation --enable-dtls --with-openssl
+          ./configure --disable-documentation --with-openssl
           make -j"$(nproc)"
           sudo make install
           sudo ldconfig
           coap-client -h 2>&1 | head -2
+          # A build without DTLS would make the DTLS directions meaningless, so
+          # fail here rather than let them fail later for the wrong reason.
+          ldd "$(command -v coap-client)" | grep -q libssl
 
       - name: Interop with libcoap over UDP and DTLS
         run: bash tools/interop/libcoap.sh

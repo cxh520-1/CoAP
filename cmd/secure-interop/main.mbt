@@ -163,6 +163,7 @@ async fn dtls_client(addr : String, psk : Bytes, identity : Bytes) -> Unit {
   socket.send(session.poll())
   let buffer = FixedArray::make(1500, b'\x00')
   let mut sent = false
+  let mut sent_at = 0
   let mut running = true
   while running {
     match @async.with_timeout_opt(ms(5), () => socket.recv(buffer)) {
@@ -172,7 +173,15 @@ async fn dtls_client(addr : String, psk : Bytes, identity : Bytes) -> Unit {
         if out.length() > 0 {
           socket.send(out)
         }
-        if now() > ms(15) {
+        // A peer with no echo mode -- OpenSSL's DTLS server refuses `-rev` --
+        // never answers, so report the handshake instead of waiting out the
+        // whole deadline.
+        if sent && now() - sent_at > ms(3) {
+          println(
+            "dtls-client: no answer, established \{session.is_established()}",
+          )
+          running = false
+        } else if !sent && now() > ms(15) {
           println(
             "dtls-client: timed out, established \{session.is_established()}",
           )
@@ -191,6 +200,7 @@ async fn dtls_client(addr : String, psk : Bytes, identity : Bytes) -> Unit {
           socket.send(session.poll())
           println("dtls-client: established, sent '\{CLIENT_TEXT}'")
           sent = true
+          sent_at = now()
         }
         for part in session.app_messages() {
           println("dtls-client: received '\{@utf8.decode(part)}'")
@@ -198,9 +208,6 @@ async fn dtls_client(addr : String, psk : Bytes, identity : Bytes) -> Unit {
         }
         if session.state() == @tls.Failed {
           println("dtls-client: failed, \{session.error()}")
-          running = false
-        }
-        if sent && now() > ms(2) {
           running = false
         }
       }

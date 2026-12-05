@@ -8,18 +8,26 @@
 #   A  coap-client          -> our server, plain UDP
 #   B  our client           -> coap-server, plain UDP
 #   C  coap-client (DTLS)   -> our server, DTLS
-#   D  our client           -> coap-server (DTLS)
+#   D  our client           -> coap-server, DTLS
 #
 # libcoap's own resources are `/` (an index) and `/time`; our server answers
 # `/hello`, which is why the paths differ between directions.
 #
+# One thing libcoap 4.3.4 cannot be told from the command line is which cipher
+# suite to use: its `-c` is `certfile`, not a cipher, and a PSK run selects
+# `PSK:!NULL` internally.  That list is fine for us — our suite is in it — but
+# OpenSSL's default security level drops an eight byte AEAD tag, so the level is
+# lowered through the configuration file the script exports as OPENSSL_CONF.
+#
 # Usage: bash tools/interop/libcoap.sh   (run from the repository root)
 set -euo pipefail
 
+HERE=$(cd "$(dirname "$0")" && pwd)
 PSK="moonbit-interop-psk"
 IDENTITY="moonbit"
 OUT="${TMPDIR:-/tmp}/moonbit-libcoap"
 mkdir -p "$OUT"
+export OPENSSL_CONF="$HERE/openssl-seclevel0.cnf"
 
 command -v coap-client >/dev/null || {
   echo "FAIL: coap-client is not installed" >&2
@@ -30,20 +38,9 @@ command -v coap-server >/dev/null || {
   exit 1
 }
 
-# `-c` takes an OpenSSL cipher string or a GnuTLS priority string, depending on
-# how libcoap was built; both are asked for the one suite this package speaks.
-CIPHER_OPT=""
-if coap-client -h 2>&1 | grep -q -- '--cipher'; then
-  if ldd "$(command -v coap-client)" 2>/dev/null | grep -q gnutls; then
-    CIPHER_OPT="-c SECURE128:+PSK:+VERS-TLS1.2"
-  else
-    CIPHER_OPT="-c PSK-AES128-CCM8"
-  fi
-fi
-
 echo "== CoAP against libcoap =="
 coap-client -h 2>&1 | head -2 || true
-echo "   psk '$PSK', identity '$IDENTITY', cipher options: ${CIPHER_OPT:-none offered}"
+echo "   psk '$PSK', identity '$IDENTITY', OPENSSL_CONF=$OPENSSL_CONF"
 echo
 
 echo "-- Direction A: coap-client, MoonBit server (plain UDP)"
@@ -66,7 +63,8 @@ coap-server -A 127.0.0.1 -p 56862 >"$OUT/udp-peer.txt" 2>&1 &
 PEER=$!
 sleep 1
 moon run --target native cmd/udp-interop -- client 127.0.0.1:56862 /time \
-  | tee "$OUT/udp-ours.txt"
+  >"$OUT/udp-ours.txt" 2>&1 || true
+cat "$OUT/udp-ours.txt"
 kill "$PEER" 2>/dev/null || true
 wait "$PEER" 2>/dev/null || true
 grep -q "GET -> 2.05" "$OUT/udp-ours.txt" || {
@@ -81,7 +79,7 @@ moon run --target native cmd/udp-interop -- dtls-server 127.0.0.1:56863 \
   >"$OUT/dtls-server.txt" 2>&1 &
 SERVER=$!
 sleep 1
-coap-client -m get -u "$IDENTITY" -k "$PSK" $CIPHER_OPT \
+coap-client -m get -u "$IDENTITY" -k "$PSK" \
   coaps://127.0.0.1:56863/hello >"$OUT/dtls-client.txt" 2>&1 || true
 wait "$SERVER" 2>/dev/null || true
 cat "$OUT/dtls-client.txt"
@@ -93,12 +91,13 @@ grep -q "hello from moonbit" "$OUT/dtls-client.txt" || {
 
 echo
 echo "-- Direction D: MoonBit client over DTLS, coap-server"
-coap-server -A 127.0.0.1 -p 56864 -u "$IDENTITY" -k "$PSK" $CIPHER_OPT \
+coap-server -A 127.0.0.1 -p 56864 -u "$IDENTITY" -k "$PSK" \
   >"$OUT/dtls-peer.txt" 2>&1 &
 PEER=$!
 sleep 1
 moon run --target native cmd/udp-interop -- dtls-client 127.0.0.1:56864 /time "$PSK" \
-  | tee "$OUT/dtls-ours.txt"
+  >"$OUT/dtls-ours.txt" 2>&1 || true
+cat "$OUT/dtls-ours.txt"
 kill "$PEER" 2>/dev/null || true
 wait "$PEER" 2>/dev/null || true
 grep -q "GET -> 2.05" "$OUT/dtls-ours.txt" || {

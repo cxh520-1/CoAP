@@ -1,6 +1,6 @@
 # coap
 
-纯 MoonBit 实现的 CoAP 协议栈：消息编解码、分块传输、资源订阅、客户端缓存、CoAP over TCP、服务器/客户端状态机，以及 OSCORE 端到端加密。核心逻辑全部 Sans-IO，不依赖任何系统调用，因此同一份协议代码可以跑在 UDP 之上、跑在 TCP 之上，也可以在没有网络的情况下被单元测试完整驱动。
+纯 MoonBit 实现的 CoAP 协议栈：消息编解码、分块传输、资源订阅、客户端缓存、CoAP over TCP、CoAP over TLS、CoAP over DTLS、服务器/客户端状态机，以及 OSCORE 端到端加密。核心逻辑全部 Sans-IO，不依赖任何系统调用，因此同一份协议代码可以跑在 UDP 之上、跑在 TCP 之上，也可以在没有网络的情况下被单元测试完整驱动。
 
 下面这段是 `mbt check` 块，`moon check` 与 `moon test` 会真的编译并执行它；改动任何签名而没同步这里，构建会直接失败。
 
@@ -39,12 +39,13 @@ CoAP 的难点几乎都不在收发字节，而在状态机：重传定时器该
 | `packages/client` | 重传、令牌匹配、独立响应 | 否 |
 | `packages/stream` | RFC 8323 帧与信令 | 否 |
 | `packages/crypto` | SHA-256 / HMAC / HKDF / AES-128 / CCM | 否 |
+| `packages/tls` | TLS 1.2 / DTLS 1.2（PSK）、记录层、握手、重传 | 否 |
 | `packages/oscore` | OSCORE 选项、密钥上下文、消息封装、重放窗口 | 否 |
-| `packages/udp` | 把状态机的返回值变成 socket 调用，把收到的字节交回状态机 | 是（仅 native） |
-| `packages/tcp` | 同上，外加 CSM 握手与连接生命周期 | 是（仅 native） |
+| `packages/udp` | 把状态机的返回值变成 socket 调用，把收到的字节交回状态机（含 DTLS 端点） | 是（仅 native） |
+| `packages/tcp` | 同上，外加 CSM 握手与连接生命周期（含 TLS 端点） | 是（仅 native） |
 | 使用方 | 收字节、调 `handle` / `tick`、发字节 | 是 |
 
-收益是可验证性：本仓库 152 个测试里有 144 个不依赖网络，其中包含「丢包后重传」「分块乱序被拒」「订阅序号回绕」这类只有靠状态注入才能稳定复现的场景。剩下 8 个反过来证明另一件事——`packages/udp` 与 `packages/tcp` 打开真实 socket，让这些字节确实离开进程再回来；其中 TCP 的三个测试还要先完成 CSM 握手才能发出第一个请求。
+收益是可验证性：本仓库 173 个测试里有 161 个不依赖网络，其中包含「丢包后重传」「分块乱序被拒」「订阅序号回绕」「PSK 错误时 Finished 校验失败」这类只有靠状态注入才能稳定复现的场景。剩下 12 个反过来证明另一件事——`packages/udp` 与 `packages/tcp` 打开真实 socket，让这些字节确实离开进程再回来；其中 4 个还要先穿过一层 TLS 或 DTLS 握手，TCP 的两个还要在握手之后再走一遍 CSM。
 
 生成式测试是其中一例：`packages/wire/generative_wbtest.mbt` 用固定种子随机构造 300 条报文，选项值长度只取 0/12/13/14/268/269 这些扩展字节的边界，校验「编码→解码→再编码」三步的字节完全一致。种子固定，失败可复现。
 
@@ -58,16 +59,19 @@ packages/server       —               资源树、CoRE Link Format、分发规
 packages/client       —               消息 ID / 令牌分配、重传、NSTART、响应与通知匹配
 packages/stream       RFC 8323         TCP 帧、CSM / Ping / Pong / Release / Abort、连接状态机
 packages/crypto       —                SHA-256、HMAC、HKDF、AES-128、AES-CCM
+packages/tls          RFC 5246/6347    TLS 1.2 与 DTLS 1.2（PSK）、记录保护、握手、重传、Cookie
 packages/oscore       RFC 8613         OSCORE 选项、密钥派生、封装解封装、重放窗口
 packages/cache        RFC 7252 §5.6   客户端缓存、Max-Age 新鲜度、ETag 重验证、LRU 淘汰
-packages/udp          —               native UDP 端点：把 wire 字节交给 socket，把 socket 字节交给状态机
-packages/tcp          RFC 8323         native TCP 端点：CSM 握手、流式分帧、Ping/Pong、Release/Abort
+packages/udp          —               native UDP 端点：明文与 DTLS 两套，把字节交给 socket
+packages/tcp          RFC 8323         native TCP 端点：明文与 TLS 两套，CSM 握手、流式分帧
 cmd/demo              —               完整会话的报文轨迹演示
 cmd/udp-demo          —               同一会话跑在真实回环 socket 上的演示
 cmd/tcp-interop       —               与 aiocoap 双向互通的驱动程序（配 tools/interop/）
+cmd/udp-interop       —               与 libcoap 双向互通：明文 UDP 与 CoAP over DTLS
+cmd/secure-interop    —               与 OpenSSL 双向握手：TLS 与 DTLS 的记录层字节管道
 ```
 
-依赖方向是单向的：`wire` 与 `crypto` 都没有内部依赖，`blockwise` / `observe` 只依赖 `wire`；`server` 依赖 `wire` / `blockwise` / `observe`，并借用 `crypto` 的 SHA-256 生成 ETag；`client` 依赖 `wire` / `blockwise` / `observe`（订阅新鲜度判定复用同一份规则）；`stream` 只依赖 `wire`，`oscore` 依赖 `wire` 与 `crypto`，`cache` 只依赖 `wire`——它保存的是已经到手的表示，不需要知道它是怎么采到的。`crypto` 不依赖 `wire`，因此可以被其他需要哈希或 AEAD 的项目单独引用。`udp` 在最外层，依赖 `client` / `server` / `blockwise` 与 `moonbitlang/async`，并且只在 native 后端构建——协议核心不因它的存在而依赖平台。`tcp` 同样在最外层，依赖 `stream` / `server` 与 `moonbitlang/async`，同样只在 native 后端构建。
+依赖方向是单向的：`wire` 与 `crypto` 都没有内部依赖，`blockwise` / `observe` 只依赖 `wire`；`server` 依赖 `wire` / `blockwise` / `observe`，并借用 `crypto` 的 SHA-256 生成 ETag；`client` 依赖 `wire` / `blockwise` / `observe`（订阅新鲜度判定复用同一份规则）；`stream` 只依赖 `wire`，`oscore` 依赖 `wire` 与 `crypto`，`cache` 只依赖 `wire`——它保存的是已经到手的表示，不需要知道它是怎么采到的。`tls` 也只依赖 `crypto`：它加密的是任意字节流，上面跑的是 CoAP 还是别的协议与它无关，所以它既可以被 `udp` / `tcp` 复用，也不拖累协议核心。`udp` 在最外层，依赖 `client` / `server` / `blockwise` / `tls` 与 `moonbitlang/async`，并且只在 native 后端构建——协议核心不因它的存在而依赖平台。`tcp` 同样在最外层，依赖 `stream` / `server` / `tls` 与 `moonbitlang/async`，同样只在 native 后端构建。
 
 ## 标准依据
 
@@ -79,9 +83,15 @@ cmd/tcp-interop       —               与 aiocoap 双向互通的驱动程序�
 | RFC 7959 | 2016-08 | Block1 / Block2、NUM/M/SZX、`2.31 Continue`、`4.08` 与 `4.13` 重协商、Size1 / Size2 |
 | RFC 7641 | 2015-10 | §2 `Observe` 选项、§3.4 乱序判定（2^23 与 128 秒）、§3.6 两种取消方式（RST 与 `Observe: 1`）、§4.1 服务端注册表、`obs` 链接属性 |
 | RFC 6690 | 2012-10 | §4.1 通用查询过滤（`href` 与任意 link 参数，尾部 `*` 为前缀匹配）、`/.well-known/core`、链接格式语法 |
-| RFC 8323 | 2017-10 | §3.2 TCP 帧（13 / 269 / 65805 三段扩展长度）、§3.3 CSM 必须为首帧、§3.4 连接健康、§5.3 CSM 与选项、§5.4–5.6 Ping / Pong / Release / Abort；§6 BERT 不实现，见「明确不做」 |
+| RFC 8323 | 2017-10 | §3.2 TCP 帧（13 / 269 / 65805 三段扩展长度）、§3.3 CSM 必须为首帧、§3.4 连接健康、§5.3 CSM 与选项、§5.4–5.6 Ping / Pong / Release / Abort、§8 CoAP over TLS（复用同一套帧）；§6 BERT 不实现，见「明确不做」 |
 | RFC 7967 | 2016-08 | `No-Response` 选项（编号 258）：按响应类抑制，2.xx / 4.xx / 5.xx 的位图 |
 | RFC 8613 | 2019-07 | OSCORE 选项、密钥派生、请求与响应封装、重放窗口；附录 C 的 C.1–C.5、C.7、C.8 共 7 组官方向量 |
+| RFC 5246 | 2008-08 | TLS 1.2 的记录层与握手消息编码、P_hash PRF、密钥块切分、Finished 校验值；只走 PSK 密钥交换 |
+| RFC 6347 | 2012-01 | DTLS 1.2：epoch 与 48 位显式序号、握手消息序号与分片、flight 重传与指数退避、`HelloVerifyRequest` 无状态 Cookie |
+| RFC 4279 | 2005-12 | PSK 密钥交换：`premaster_secret = vec16(0…0) ‖ vec16(psk)`、`ClientKeyExchange` 的 identity、`ServerKeyExchange` 的 identity hint |
+| RFC 6655 | 2012-08 | `TLS_PSK_WITH_AES_128_CCM_8`：16 字节密钥、4 字节固定 IV、8 字节 tag、13 字节 nonce（4 + 8）、AEAD 附加数据 `seq ‖ type ‖ version ‖ length` |
+| RFC 7627 | 2015-09 | 扩展主密钥：转录哈希替代两个随机数参与 `master_secret` 派生，并协商该扩展 |
+| RFC 5746 | 2010-02 | 安全重协商信令：ClientHello 与 ServerHello 里携带空的 `renegotiation_info` |
 
 ## 与既有 MoonBit CoAP 实现的差异
 
@@ -94,16 +104,17 @@ Mooncakes 上已有 `sujy123456/mooncoap@0.1.1`（2026-10-04 发布）。两个�
 | 订阅 RFC 7641 | 不支持 | `packages/observe`：序号回绕 + 128 秒窗口、RST 与 `Observe: 1` 取消 |
 | TCP 承载 RFC 8323 | 不支持 | `packages/stream`：三段扩展长度、CSM 首帧、Ping 保活、Release/Abort |
 | 端到端加密 RFC 8613 | 不支持（README：「无加密与认证」） | `packages/oscore` + `packages/crypto`：自实现 SHA-256 / HMAC / HKDF / AES-128 / CCM |
+| 传输层安全 | 不支持 | `packages/tls`：TLS 1.2 与 DTLS 1.2，PSK + `TLS_PSK_WITH_AES_128_CCM_8`，自实现 PRF、密钥块、AEAD 记录、Cookie 与重传 |
 | socket 层 | 自带 native UDP 端点，依赖 `moonbitlang/async`，默认 native | `packages/udp` 与 `packages/tcp` 分别提供 native UDP 与 TCP 端点；协议核心仍是 sans-IO，wasm / wasm-gc / js 三后端也照常构建 |
 | 响应缓存 | LRU + Max-Age + `2.03` 重验证 | `packages/cache`：同样的 Max-Age 与 `2.03` 重验证，另有 LRU 上限 |
 | 内容协商 | `Accept` 支持单表示 | 声明格式与 `Accept` 比对，不符回 `4.06` |
 | 响应类抑制 RFC 7967 | 未实现（选项 258 不在选项表） | `No-Response` 位图抑制，CON 仍回空 ACK |
 | 大表示订阅 RFC 7959 §3.4 | 结构上不可能（无 Observe / Blockwise） | 通知只带首块 + `Block2` + `Size2` + ETag，其余由普通 GET 补齐 |
-| 外部互通 | 有 aiocoap 双向互通脚本 | 有：`cmd/tcp-interop` 与 `tools/interop/` 在 CI 里与 aiocoap 0.4.17 双向握手，GET 与 POST 都通过 |
+| 外部互通 | 有 aiocoap 双向互通脚本 | 有：aiocoap 0.4.17（TCP 双向）、OpenSSL（TLS 与 DTLS 双向）、libcoap（UDP 与 DTLS 双向），四组脚本都在 CI 里跑 |
 
 两边曾经各有一处对方没有的东西：它有 native socket 与 aiocoap 互通，本库有七份 RFC 的覆盖。这两处现在都补上了——`packages/udp` / `packages/tcp` 提供真实端点，`cmd/tcp-interop` 与 aiocoap 双向握手，记录见 [`docs/interop.txt`](docs/interop.txt)。剩下的差距回到协议覆盖本身。
 
-左列的「不支持」经过源码核对，不是转述文档：0.1.1 的已知选项表（`options.mbt`）只登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / 35 / 60，没有 6（Observe）、9（OSCORE）、23（Block2）、27（Block1）；未登记的关键选项按 `Unsupported("unknown critical option")` 拒绝；全仓库检索不到 Blockwise 状态、RFC 7641 订阅、`CSM` / `Ping` / `Pong` 信令与任何对称密码实现。它的测试规模是 57 个 `test` 块、默认 `preferred_target = "native"`；本库是 152 个测试，144 个跑在 wasm / wasm-gc / js 三后端，8 个跑在 native 的真实 socket 上（3 个 UDP、5 个 TCP）。
+左列的「不支持」经过源码核对，不是转述文档：0.1.1 的已知选项表（`options.mbt`）只登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / 35 / 60，没有 6（Observe）、9（OSCORE）、23（Block2）、27（Block1）；未登记的关键选项按 `Unsupported("unknown critical option")` 拒绝；全仓库检索不到 Blockwise 状态、RFC 7641 订阅、`CSM` / `Ping` / `Pong` 信令与任何对称密码实现。它的测试规模是 57 个 `test` 块、默认 `preferred_target = "native"`；本库是 173 个测试，161 个跑在 wasm / wasm-gc / js 三后端，12 个跑在 native 的真实 socket 上（5 个 UDP、7 个 TCP，其中 4 个要先完成 TLS 或 DTLS 握手）。
 
 ## 生命周期与责任边界
 

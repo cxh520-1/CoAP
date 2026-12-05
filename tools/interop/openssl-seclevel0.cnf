@@ -1,0 +1,23 @@
+# An OpenSSL configuration that lowers the default security level, for the
+# interoperability runs only.
+#
+# TLS_PSK_WITH_AES_128_CCM_8 authenticates with an eight byte tag, which
+# OpenSSL's default security level (2) treats as 64 bits of strength and
+# therefore refuses.  libcoap picks its PSK suites with `SSL_set_cipher_list
+# ("PSK:!NULL")` and never calls `SSL_CTX_set_security_level`, so the level has
+# to come from the configuration file — this one, named by OPENSSL_CONF when the
+# interop scripts run.
+#
+# Level 0 is a statement about this test only: the suite is the one RFC 7252
+# section 9.1.3 names for provisioning, and what is being tested is wire
+# compatibility, not a security policy.
+openssl_conf = default_conf
+
+[default_conf]
+ssl_conf = ssl_sect
+
+[ssl_sect]
+system_default = system_default_sect
+
+[system_default_sect]
+CipherString = PSK:!NULL:@SECLEVEL=0
