@@ -41,9 +41,10 @@ CoAP 的难点几乎都不在收发字节，而在状态机：重传定时器该
 | `packages/crypto` | SHA-256 / HMAC / HKDF / AES-128 / CCM | 否 |
 | `packages/oscore` | OSCORE 选项、密钥上下文、消息封装、重放窗口 | 否 |
 | `packages/udp` | 把状态机的返回值变成 socket 调用，把收到的字节交回状态机 | 是（仅 native） |
+| `packages/tcp` | 同上，外加 CSM 握手与连接生命周期 | 是（仅 native） |
 | 使用方 | 收字节、调 `handle` / `tick`、发字节 | 是 |
 
-收益是可验证性：本仓库 147 个测试里有 144 个不依赖网络，其中包含「丢包后重传」「分块乱序被拒」「订阅序号回绕」这类只有靠状态注入才能稳定复现的场景。剩下 3 个反过来证明另一件事——`packages/udp` 打开真实 socket，让这些字节确实离开进程再回来。
+收益是可验证性：本仓库 152 个测试里有 144 个不依赖网络，其中包含「丢包后重传」「分块乱序被拒」「订阅序号回绕」这类只有靠状态注入才能稳定复现的场景。剩下 8 个反过来证明另一件事——`packages/udp` 与 `packages/tcp` 打开真实 socket，让这些字节确实离开进程再回来；其中 TCP 的三个测试还要先完成 CSM 握手才能发出第一个请求。
 
 生成式测试是其中一例：`packages/wire/generative_wbtest.mbt` 用固定种子随机构造 300 条报文，选项值长度只取 0/12/13/14/268/269 这些扩展字节的边界，校验「编码→解码→再编码」三步的字节完全一致。种子固定，失败可复现。
 
@@ -60,11 +61,13 @@ packages/crypto       —                SHA-256、HMAC、HKDF、AES-128、AES-C
 packages/oscore       RFC 8613         OSCORE 选项、密钥派生、封装解封装、重放窗口
 packages/cache        RFC 7252 §5.6   客户端缓存、Max-Age 新鲜度、ETag 重验证、LRU 淘汰
 packages/udp          —               native UDP 端点：把 wire 字节交给 socket，把 socket 字节交给状态机
+packages/tcp          RFC 8323         native TCP 端点：CSM 握手、流式分帧、Ping/Pong、Release/Abort
 cmd/demo              —               完整会话的报文轨迹演示
 cmd/udp-demo          —               同一会话跑在真实回环 socket 上的演示
+cmd/tcp-interop       —               与 aiocoap 双向互通的驱动程序（配 tools/interop/）
 ```
 
-依赖方向是单向的：`wire` 与 `crypto` 都没有内部依赖，`blockwise` / `observe` 只依赖 `wire`；`server` 依赖 `wire` / `blockwise` / `observe`，并借用 `crypto` 的 SHA-256 生成 ETag；`client` 依赖 `wire` / `blockwise` / `observe`（订阅新鲜度判定复用同一份规则）；`stream` 只依赖 `wire`，`oscore` 依赖 `wire` 与 `crypto`，`cache` 只依赖 `wire`——它保存的是已经到手的表示，不需要知道它是怎么采到的。`crypto` 不依赖 `wire`，因此可以被其他需要哈希或 AEAD 的项目单独引用。`udp` 在最外层，依赖 `client` / `server` / `blockwise` 与 `moonbitlang/async`，并且只在 native 后端构建——协议核心不因它的存在而依赖平台。
+依赖方向是单向的：`wire` 与 `crypto` 都没有内部依赖，`blockwise` / `observe` 只依赖 `wire`；`server` 依赖 `wire` / `blockwise` / `observe`，并借用 `crypto` 的 SHA-256 生成 ETag；`client` 依赖 `wire` / `blockwise` / `observe`（订阅新鲜度判定复用同一份规则）；`stream` 只依赖 `wire`，`oscore` 依赖 `wire` 与 `crypto`，`cache` 只依赖 `wire`——它保存的是已经到手的表示，不需要知道它是怎么采到的。`crypto` 不依赖 `wire`，因此可以被其他需要哈希或 AEAD 的项目单独引用。`udp` 在最外层，依赖 `client` / `server` / `blockwise` 与 `moonbitlang/async`，并且只在 native 后端构建——协议核心不因它的存在而依赖平台。`tcp` 同样在最外层，依赖 `stream` / `server` 与 `moonbitlang/async`，同样只在 native 后端构建。
 
 ## 标准依据
 
@@ -91,16 +94,16 @@ Mooncakes 上已有 `sujy123456/mooncoap@0.1.1`（2026-10-04 发布）。两个�
 | 订阅 RFC 7641 | 不支持 | `packages/observe`：序号回绕 + 128 秒窗口、RST 与 `Observe: 1` 取消 |
 | TCP 承载 RFC 8323 | 不支持 | `packages/stream`：三段扩展长度、CSM 首帧、Ping 保活、Release/Abort |
 | 端到端加密 RFC 8613 | 不支持（README：「无加密与认证」） | `packages/oscore` + `packages/crypto`：自实现 SHA-256 / HMAC / HKDF / AES-128 / CCM |
-| socket 层 | 自带 native UDP 端点，依赖 `moonbitlang/async`，默认 native | `packages/udp` 同样提供 native UDP 端点；协议核心仍是 sans-IO，wasm / wasm-gc / js 三后端也照常构建 |
+| socket 层 | 自带 native UDP 端点，依赖 `moonbitlang/async`，默认 native | `packages/udp` 与 `packages/tcp` 分别提供 native UDP 与 TCP 端点；协议核心仍是 sans-IO，wasm / wasm-gc / js 三后端也照常构建 |
 | 响应缓存 | LRU + Max-Age + `2.03` 重验证 | `packages/cache`：同样的 Max-Age 与 `2.03` 重验证，另有 LRU 上限 |
 | 内容协商 | `Accept` 支持单表示 | 声明格式与 `Accept` 比对，不符回 `4.06` |
 | 响应类抑制 RFC 7967 | 未实现（选项 258 不在选项表） | `No-Response` 位图抑制，CON 仍回空 ACK |
 | 大表示订阅 RFC 7959 §3.4 | 结构上不可能（无 Observe / Blockwise） | 通知只带首块 + `Block2` + `Size2` + ETag，其余由普通 GET 补齐 |
-| 外部互通 | 有 aiocoap 双向互通脚本 | 无；以规范附录字节与 demo 线上字节作为证据 |
+| 外部互通 | 有 aiocoap 双向互通脚本 | 有：`cmd/tcp-interop` 与 `tools/interop/` 在 CI 里与 aiocoap 0.4.17 双向握手，GET 与 POST 都通过 |
 
-反过来它做了一件本库仍没做的事——与 aiocoap 的跨实现互通，本库不声称具备，见下方「明确不做」与路线图。（本版补上了 `packages/udp`，socket 层不再是一边倒的差距。）
+两边曾经各有一处对方没有的东西：它有 native socket 与 aiocoap 互通，本库有七份 RFC 的覆盖。这两处现在都补上了——`packages/udp` / `packages/tcp` 提供真实端点，`cmd/tcp-interop` 与 aiocoap 双向握手，记录见 [`docs/interop.txt`](docs/interop.txt)。剩下的差距回到协议覆盖本身。
 
-左列的「不支持」经过源码核对，不是转述文档：0.1.1 的已知选项表（`options.mbt`）只登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / 35 / 60，没有 6（Observe）、9（OSCORE）、23（Block2）、27（Block1）；未登记的关键选项按 `Unsupported("unknown critical option")` 拒绝；全仓库检索不到 Blockwise 状态、RFC 7641 订阅、`CSM` / `Ping` / `Pong` 信令与任何对称密码实现。它的测试规模是 57 个 `test` 块、默认 `preferred_target = "native"`；本库是 147 个测试，144 个跑在 wasm / wasm-gc / js 三后端，3 个跑在 native 的真实 socket 上。
+左列的「不支持」经过源码核对，不是转述文档：0.1.1 的已知选项表（`options.mbt`）只登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / 35 / 60，没有 6（Observe）、9（OSCORE）、23（Block2）、27（Block1）；未登记的关键选项按 `Unsupported("unknown critical option")` 拒绝；全仓库检索不到 Blockwise 状态、RFC 7641 订阅、`CSM` / `Ping` / `Pong` 信令与任何对称密码实现。它的测试规模是 57 个 `test` 块、默认 `preferred_target = "native"`；本库是 152 个测试，144 个跑在 wasm / wasm-gc / js 三后端，8 个跑在 native 的真实 socket 上（3 个 UDP、5 个 TCP）。
 
 ## 生命周期与责任边界
 
@@ -120,7 +123,7 @@ Sans-IO 意味着「什么时候发什么」必须由调用方驱动。分工如
 
 一句话：**协议核心不做计时也不做 I/O，把「该做什么」变成返回值；时钟、重发、断开由调用方执行。**
 
-`packages/udp` 是这张表右侧那一列的默认实现，不是例外：它只是把「收字节、看返回值、发字节」这三步写好了，状态机一行没动。不想自己写这段胶水就用它，想接别的运行时（KCP、串口、模拟器）就照这张表自己实现，两者可以共存。
+`packages/udp` 与 `packages/tcp` 是这张表右侧那一列的默认实现，不是例外：它们只是把「收字节、看返回值、发字节」这三步写好了，状态机一行没动。不想自己写这段胶水就用它们，想接别的运行时（KCP、串口、模拟器）就照这张表自己实现，两者可以共存。TCP 比 UDP 多一层：RFC 8323 要求每个方向先发 CSM，所以端点在第一个请求之前要先完成一次能力交换。
 
 ## 运行演示
 
@@ -169,6 +172,8 @@ S->C ACK mid=10 2.03 Valid tok=0000000a path=/ payload=0B          | 6443000a000
 
 `cmd/demo` 覆盖发现、分块下载、分块上传、订阅、丢包重传、TCP 帧、TCP 保活、CSM 违规、OSCORE、缓存重验证、大表示的订阅分块十一个场景，可直接录制为演示视频；完整输出见 [`docs/demo.txt`](docs/demo.txt)，上面这段就是从那个文件里摘的。
 
+`cmd/tcp-interop` 是换另一条通路、再换一个实现：一个进程做客户端去连 aiocoap，另一个进程做服务端等 aiocoap 来连，两边都发 GET 与 POST。方向 A 里 aiocoap 是裁判（它解不出我们的帧就会拒绝），方向 B 里 aiocoap 的客户端是裁判（它拿不到 2.05 就会报错）。完整记录见 [`docs/interop.txt`](docs/interop.txt)，CI 在每次推送时重跑并断言 `GET -> 2.05` 与 `POST -> 2.04`。
+
 `cmd/udp-demo` 是同一套协议换一条通路：服务端真的 `bind` 在 127.0.0.1 的临时端口上，客户端真的向它发包，一个 GET 加一次 24 块的 6 KiB 下载，末尾打印 socket 层面收到的数据报数与应答数。它证明的是「字节确实出去了」，`cmd/demo` 证明的是「字节是对的」，两者不重叠。CI 会把它这趟输出与 [`docs/demo-udp.txt`](docs/demo-udp.txt) 逐字节比对（只有临时端口被归一成 `<port>`），输出一变就红——所以那不是一个「看起来像」的样例，而是这次运行留下的证据。
 
 ## 在真实 socket 上使用
@@ -197,6 +202,29 @@ async fn main {
 ```
 
 需要整段表示时用 `ClientEndpoint::get_whole`，它按 `Block2` 逐块取回并按 ETag 校验，块大小由服务端决定；需要自己发特殊请求（`Observe`、`No-Response`）时用 `client.client()` 拿到状态机，构造报文后交给 `drive`，`ClientEndpoint::clock()` 就是该给的时间戳。
+
+TCP 的用法形状相同，但多了一次握手——`connect` 返回之前已经把 CSM 发出并等到对端的 CSM，所以拿到返回值就能直接请求：
+
+```moonbit
+async fn main {
+  let server = @server.Server::new()
+  server.add(
+    @server.Resource::new("/sensors/temp", fn(_req) {
+      @server.Response::text("21.5 C")
+    }),
+  )
+  let listener = @tcp.ServerEndpoint::bind(server, "0.0.0.0:5683")
+  let client = @tcp.ClientEndpoint::connect("127.0.0.1:5683").unwrap()
+  @async.with_task_group() <| group => {
+    group.spawn(() => listener.run(idle_ms=500))
+    let reply = client.get("/sensors/temp").unwrap()
+    println(reply.code().to_dotted())          // 2.05
+    println(@utf8.decode(reply.payload()))     // 21.5 C
+  }
+}
+```
+
+服务端那一侧不必手写循环：`ServerEndpoint::run` 每个连接开一个任务，`Conn` 负责 CSM、分帧、Ping 与关闭；要观察单个连接时用 `accept` 拿 `Conn`，自己调 `Conn::run` 或 `Conn::requests`。
 
 ## 实现要点
 
@@ -230,6 +258,10 @@ async fn main {
 | 通知乱序 | 客户端用 24 位序号与 128 秒窗口判定新鲜度，旧的直接丢弃并回 `Stale`，不再交给应用 | `client/client.mbt` |
 | CSM 首帧 | TCP 上第一条不是 CSM 的应用报文即判违规，状态转 `Closing`；CSM 不能复活已失败的连接 | `stream/stream.mbt` |
 | TCP 保活 | 空闲 30 秒发 Ping，10 秒内无 Pong 判 `Unresponsive`，用于发现半开连接 | `stream/stream.mbt` |
+| 可靠传输的响应 | 没有 Type 与 Message ID 可写，响应必须是 `Non` 且 id 为 0；沿用数据报路径会发出对端看不懂的字段 | `server/server.mbt` |
+| 可靠传输的抑制 | `No-Response` 在 TCP 上是「什么都不发」，没有空 ACK 可退而求其次 | `server/server.mbt` |
+| 读空闲后的探测 | TCP 读超时不等于断开；超时后发 Ping，只有 Pong 也超时才 Abort，否则会把慢对端误判成死连接 | `tcp/server_endpoint.mbt` |
+| 帧缓冲上限 | 对端可以声明 4 GiB 的帧长；缓冲超过 `MAX_FRAME` 即 Abort，而不是继续分配 | `tcp/server_endpoint.mbt` |
 | 方法不允许 | 资源声明支持的方法集合，未声明的回 `4.05` 且处理函数不执行；默认只有 GET | `server/resource.mbt` |
 | 内容协商 | 资源声明了 Content-Format 时，`Accept` 中没有它就回 `4.06`，声明了就必须能兑现 | `server/server.mbt` |
 | No-Response | 请求声明不关心某一类响应时不再回它；CON 请求仍回空 ACK，否则客户端会重传到放弃 | `server/server.mbt` |
@@ -246,7 +278,7 @@ moon test --target js
 moon test --target native    # needs a C toolchain; opens real sockets
 ```
 
-当前 147 个测试。144 个在 wasm / wasm-gc / js 三个后端各自全部通过；另外 3 个只在 native 上运行，因为它们真的要绑定端口、收发数据报。CI 在 ubuntu-latest 上逐条执行（`native` 用系统 gcc；`moonbitlang/async` 的 Windows 后端只支持 MSVC，所以本机 Windows 检出跑不了 native，这条命令以 CI 结果为准）。按包分布：
+当前 152 个测试。144 个在 wasm / wasm-gc / js 三个后端各自全部通过；另外 8 个只在 native 上运行，因为它们真的要绑定端口、收发数据报或建立 TCP 连接。CI 在 ubuntu-latest 上逐条执行（`native` 用系统 gcc；`moonbitlang/async` 的 Windows 后端只支持 MSVC，所以本机 Windows 检出跑不了 native，这条命令以 CI 结果为准）。按包分布：
 
 | 包 | 测试数 | 覆盖内容 |
 |---|---|---|
@@ -261,6 +293,7 @@ moon test --target native    # needs a C toolchain; opens real sockets
 | `oscore` | 12 | RFC 8613 附录 C 的 C.1–C.5、C.7、C.8 共 7 组官方向量、选项拒绝路径、重放窗口 |
 | `cache` | 11 | Max-Age 新鲜与过期、缺省 60 秒、`Max-Age: 0` 不存、`2.03` 刷新、失败淘汰、按 peer 分键、LRU |
 | `udp` | 3 | 回环 socket 上的 GET 往返；畸形数据报被丢弃后仍继续服务；6 KiB 表示经 24 个块取回并逐字节比对 |
+| `tcp` | 5 | CSM 握手后 GET；未发 CSM 直接请求被 Abort；Ping 得到同 token 的 Pong；6 KiB 经 24 个块取回；一帧拆成两次写入仍能解码 |
 
 ## 明确不做
 
@@ -275,8 +308,8 @@ moon test --target native    # needs a C toolchain; opens real sockets
 - **Class I 选项的完整性保护**：RFC 8613 §4.1.2 明确「目前没有定义任何 Class I 选项」，因此 `aad_array` 的 `options` 字段恒为空。若将来注册了 Class I 选项，`oscore/message.mbt` 的 AAD 构造需要补上这一项，本库不会静默降级。
 - **多上下文路由**：一个 `SecurityContext` 对应一对端点。`kid context` 的字段在编解码里已支持，但本库不维护「多个 context 按 kid 选择」的注册表，调用方需要自己按 kid 分派。
 - **转发代理**：不做 CoAP-to-CoAP 代理（RFC 8613 §10）。本库只处理端点侧。
-- **TCP 与 TLS 的 socket 适配**：`packages/udp` 只覆盖 UDP。RFC 8323 的帧与信令已在 `stream` 包里完成并有测试，但没有配套的 TCP 适配器；DTLS 与 TLS 仍按上面第一条留给传输层。
-- **跨实现互通测试**：未与 aiocoap、libcoap 等实现做过在线握手。现有证据是 RFC 附录字节、300 例生成式往返、`cmd/demo` 的字节轨迹，以及 `packages/udp` 在回环接口上的三次真实收发——这些都是「自己跟自己对」，不是「与某实现互通成功」。
+- **TLS 的 socket 适配**（RFC 8323 §8.2–§8.3）：`packages/tcp` 只覆盖明文 TCP。DTLS 与 TLS 都按上面第一条留给传输层，本库不内置握手。
+- **与 libcoap 的互通**：只做了 aiocoap 的双向握手（见 [`docs/interop.txt`](docs/interop.txt)）。libcoap 与真实硬件未验证，因此「与任何实现互通」这个更宽的说法仍然不成立。
 
 ## 路线图
 
@@ -295,6 +328,8 @@ moon test --target native    # needs a C toolchain; opens real sockets
 | RFC 8613 OSCORE | 完成：附录 C 的 C.1–C.5、C.7、C.8 共 7 组官方向量全部通过；限制见「明确不做」 |
 | OSCORE + Observe 通知链 | 完成：通知自带 PIV，不重复 kid（附录 C.8） |
 | 真实 UDP socket 适配器 | 完成：`packages/udp`，native 后端，3 个回环测试 + `cmd/udp-demo` |
+| 真实 TCP socket 适配器 | 完成：`packages/tcp`，native 后端，5 个回环测试 + `cmd/tcp-interop` |
+| 与 aiocoap 的双向互通 | 完成：CI 每次运行都做两个方向，GET 与 POST 均通过 |
 
 ## 许可
 

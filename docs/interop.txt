@@ -1,0 +1,39 @@
+CoAP over TCP (RFC 8323), both directions, against aiocoap 0.4.17.
+Recorded from the CI log of run 47514504547 on ubuntu-latest.
+
+The point of this file is that neither side is ours.  A unit test can only
+prove that two copies of the same misunderstanding agree; a transcript in which
+aiocoap decodes our frames, and we decode aiocoap's, is evidence of something
+else.
+
+== Direction A: MoonBit client, aiocoap server ==
+
+  $ python3 tools/interop/aiocoap_server.py 56842 hello "hello from aiocoap" &
+  $ moon run --target native cmd/tcp-interop -- client 127.0.0.1:56842
+
+  aiocoap: listening on coap+tcp://127.0.0.1:56842
+  aiocoap: GET ()
+  aiocoap: POST () 17 bytes
+  moonbit: GET -> 2.05 "hello from aiocoap"
+  moonbit: POST -> 2.04 "ping from moonbit"
+
+== Direction B: aiocoap client, MoonBit server ==
+
+  $ moon run --target native cmd/tcp-interop -- server 127.0.0.1:56841 &
+  $ python3 tools/interop/aiocoap_client.py coap+tcp://127.0.0.1:56841/hello
+
+  aiocoap: GET -> 2.05 Content b'hello from moonbit'
+  aiocoap: POST -> 2.04 Changed b'ping from aiocoap'
+  moonbit: listening on 127.0.0.1:56841
+  moonbit: served 2 requests with 2 responses
+
+What each direction would catch that the other cannot:
+
+- Direction A catches an encoder that writes a frame aiocoap refuses to parse,
+  a CSM that advertises the wrong capabilities, or a token that does not round
+  trip.  aiocoap is the judge of our bytes.
+- Direction B catches a decoder that accepts only what we ourselves wrote, a
+  server that answers with a datagram-shaped message (Ack, mirrored message id),
+  or a missing CSM guard.  aiocoap's client is the judge of our behaviour.
+
+Both directions run on every push; a failure in either fails the build.
