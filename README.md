@@ -289,7 +289,7 @@ moon test --target js
 moon test --target native    # needs a C toolchain; opens real sockets
 ```
 
-当前 152 个测试。144 个在 wasm / wasm-gc / js 三个后端各自全部通过；另外 8 个只在 native 上运行，因为它们真的要绑定端口、收发数据报或建立 TCP 连接。CI 在 ubuntu-latest 上逐条执行（`native` 用系统 gcc；`moonbitlang/async` 的 Windows 后端只支持 MSVC，所以本机 Windows 检出跑不了 native，这条命令以 CI 结果为准）。按包分布：
+当前 173 个测试。161 个在 wasm / wasm-gc / js 三个后端各自全部通过；另外 12 个只在 native 上运行，因为它们真的要绑定端口、收发数据报或建立 TCP 连接。CI 在 ubuntu-latest 上逐条执行（`native` 用系统 gcc；`moonbitlang/async` 的 Windows 后端只支持 MSVC，所以本机 Windows 检出跑不了 native，这条命令以 CI 结果为准）。按包分布：
 
 | 包 | 测试数 | 覆盖内容 |
 |---|---|---|
@@ -301,16 +301,16 @@ moon test --target native    # needs a C toolchain; opens real sockets
 | `client` | 20 | 参数表、令牌匹配、空 ACK、RST、退避与放弃、247 秒独立响应超时、NSTART 排队、通知乱序丢弃、RST 与 `Observe: 1` 两种取消方式；另有 2 个黑盒测试只调用公开 API |
 | `stream` | 15 | Figure 5 向量、8/16 位扩展长度、拆包、多帧、CSM 首帧违规、Ping/Pong 保活与失联、Release/Abort |
 | `crypto` | 13 | FIPS 180-4 摘要、RFC 4231 HMAC、RFC 5869 HKDF、FIPS 197 AES、CCM 往返与篡改拒绝 |
+| `tls` | 17 | PRF 与密钥块的独立向量、TLS/DTLS 记录保护、错误序号/内容类型/改动 tag 拒绝、双端握手、错误 PSK、扩展主密钥一致、Cookie 交换、flight 重传、错误 Cookie 拒绝、hello 的版本与扩展编码 |
 | `oscore` | 12 | RFC 8613 附录 C 的 C.1–C.5、C.7、C.8 共 7 组官方向量、选项拒绝路径、重放窗口 |
 | `cache` | 11 | Max-Age 新鲜与过期、缺省 60 秒、`Max-Age: 0` 不存、`2.03` 刷新、失败淘汰、按 peer 分键、LRU |
-| `udp` | 3 | 回环 socket 上的 GET 往返；畸形数据报被丢弃后仍继续服务；6 KiB 表示经 24 个块取回并逐字节比对 |
-| `tcp` | 5 | CSM 握手后 GET；未发 CSM 直接请求被 Abort；Ping 得到同 token 的 Pong；6 KiB 经 24 个块取回；一帧拆成两次写入仍能解码 |
+| `udp` | 5 | 回环 socket 上的 GET 往返；畸形数据报被丢弃后仍继续服务；6 KiB 表示经 24 个块取回并逐字节比对；DTLS 上的 GET 与握手计数；错误 PSK 无应答 |
+| `tcp` | 7 | CSM 握手后 GET；未发 CSM 直接请求被 Abort；Ping 得到同 token 的 Pong；6 KiB 经 24 个块取回；一帧拆成两次写入仍能解码；TLS 握手后 GET；TLS 上错误 PSK 无应答 |
 
 ## 明确不做
 
 以下内容不在本库范围内，不做隐式降级：
 
-- **DTLS 1.2 承载**（RFC 7252 §9）：传输层安全应在 socket 层解决，本库不内置 DTLS 握手。
 - **组播**（RFC 7390）：需要 IGMP/MLD 与地址族支持，属于传输层职责。
 - **LwM2M 对象模型**：建立在 CoAP 之上的设备管理协议，独立选题。
 - **RFC 8613 附录 C 的 C.6 向量**：未纳入测试向量集；请求侧同一代码路径已由 C.4 / C.5 覆盖，但没有该向量的独立断言。
@@ -319,8 +319,10 @@ moon test --target native    # needs a C toolchain; opens real sockets
 - **Class I 选项的完整性保护**：RFC 8613 §4.1.2 明确「目前没有定义任何 Class I 选项」，因此 `aad_array` 的 `options` 字段恒为空。若将来注册了 Class I 选项，`oscore/message.mbt` 的 AAD 构造需要补上这一项，本库不会静默降级。
 - **多上下文路由**：一个 `SecurityContext` 对应一对端点。`kid context` 的字段在编解码里已支持，但本库不维护「多个 context 按 kid 选择」的注册表，调用方需要自己按 kid 分派。
 - **转发代理**：不做 CoAP-to-CoAP 代理（RFC 8613 §10）。本库只处理端点侧。
-- **TLS 的 socket 适配**（RFC 8323 §8.2–§8.3）：`packages/tcp` 只覆盖明文 TCP。DTLS 与 TLS 都按上面第一条留给传输层，本库不内置握手。
-- **与 libcoap 的互通**：只做了 aiocoap 的双向握手（见 [`docs/interop.txt`](docs/interop.txt)）。libcoap 与真实硬件未验证，因此「与任何实现互通」这个更宽的说法仍然不成立。
+- **证书与公钥密钥交换**：`packages/tls` 只实现 PSK（RFC 4279）。没有 X.509、没有 RSA/ECDHE、没有 `CertificateRequest`；这三个都需要公钥运算与一套证书解析，本库的 `packages/crypto` 里没有，也不打算用「先把字节结构拼出来」的方式假装支持。要证书就换成别的实现，本库不会在协商时悄悄退回 PSK。
+- **TLS 1.3 / DTLS 1.3**：只声明 1.2。1.3 的密钥调度、`EncryptedExtensions` 与记录层格式都不同，属于另一套实现；收到 1.3 的 ClientHello 时本库按 1.2 协商，若对端坚持 1.3 则握手失败，而不是降级到「看起来能用」。
+- **会话恢复与重协商**：不发 `NewSessionTicket`，不认 `session_id`，不实现重协商。`renegotiation_info` 只作为「不支持重协商」的空声明出现。
+- **其他密码套件**：只实现 `TLS_PSK_WITH_AES_128_CCM_8` 一套。AES-256、GCM、CCM（16 字节 tag）与 ECDHE-PSK 都不做，协商不到这一套就失败。
 
 ## 路线图
 

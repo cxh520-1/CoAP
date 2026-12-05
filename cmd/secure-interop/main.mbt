@@ -23,7 +23,11 @@ const DEFAULT_PSK : String = "moonbit-interop-psk"
 const DEFAULT_IDENTITY : String = "moonbit"
 
 ///|
-/// What our client sends.
+/// What our client sends, and what OpenSSL's `s_server -rev` reverses.
+///
+/// The trailing newline is part of the message: `-rev` reverses a *line* and
+/// waits for the terminator before it answers, so a client that sends no
+/// newline gets no reply at all.
 const CLIENT_TEXT : String = "hello from moonbit client"
 
 ///|
@@ -79,7 +83,7 @@ async fn tls_client(addr : String, psk : Bytes, identity : Bytes) -> Unit {
           tcp.write(out)
         }
         if session.is_established() && !sent {
-          let _ = session.send_app(@utf8.encode(CLIENT_TEXT))
+          let _ = session.send_app(@utf8.encode(CLIENT_TEXT + "\n"))
           tcp.write(session.poll())
           println("tls-client: established, sent '\{CLIENT_TEXT}'")
           sent = true
@@ -196,7 +200,7 @@ async fn dtls_client(addr : String, psk : Bytes, identity : Bytes) -> Unit {
           socket.send(out)
         }
         if session.is_established() && !sent {
-          let _ = session.send_app(@utf8.encode(CLIENT_TEXT))
+          let _ = session.send_app(@utf8.encode(CLIENT_TEXT + "\n"))
           socket.send(session.poll())
           println("dtls-client: established, sent '\{CLIENT_TEXT}'")
           sent = true

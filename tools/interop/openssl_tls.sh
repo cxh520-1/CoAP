@@ -5,9 +5,12 @@
 # ServerHello, our key schedule and our records, and it produces the bytes we
 # decode.  A unit test can only prove that two copies of this package agree.
 #
-# Direction A uses `s_server -rev`, which reverses whatever it reads and writes
-# it back: the reversal that comes out of our client proves that OpenSSL
-# decrypted exactly the bytes we sent, and that we decrypted its answer.
+# Direction A uses `s_server -rev`, which reverses a line and writes it back:
+# the reversal that comes out of our client proves that OpenSSL decrypted
+# exactly the bytes we sent, and that we decrypted its answer.  Because it works
+# on a line, the client sends a trailing newline, and the reversal comes back
+# with the newline first -- which is why the assertion below looks for the
+# reversed text rather than for the whole quoted string.
 #
 # Usage: bash tools/interop/openssl_tls.sh   (run from the repository root)
 set -euo pipefail
@@ -39,7 +42,7 @@ moon run --target native cmd/secure-interop -- \
 kill "$PEER" 2>/dev/null || true
 wait "$PEER" 2>/dev/null || true
 grep -E "Protocol version|Ciphersuite" "$OUT/s_server.txt" | head -2 || true
-if ! grep -q "tls-client: received '$REVERSED'" "$OUT/client.txt"; then
+if ! grep -q "$REVERSED" "$OUT/client.txt"; then
   echo "FAIL: OpenSSL's reversal of '$CLIENT_TEXT' did not come back" >&2
   cat "$OUT/s_server.txt" >&2 || true
   exit 1
