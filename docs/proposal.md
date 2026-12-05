@@ -1,10 +1,8 @@
 # CoAP 项目申报书
 
-> 本文件是仓库内保存的验收基准副本，正文与提交版一致；提交版末尾的比赛章程链接未随副本进入公开仓库。
-
 **项目定位：** MoonBit 物联网协议栈 / 设备接入与网关基础设施
 **参赛者：** 曹显灏　　**身份：** 个人开发者　　**联系电话：** 18894776513（邮箱 3856909365@qq.com）
-**项目仓库：** [https://github.com/cxh520-1/CoAP](https://github.com/cxh520-1/CoAP)　　**开源协议：** Apache-2.0
+**GitHub：** [cxh520-1](https://github.com/cxh520-1)　　**项目仓库：** [https://github.com/cxh520-1/CoAP](https://github.com/cxh520-1/CoAP)　　**开源协议：** Apache-2.0
 
 ## 生态定位：补齐「报文能解」到「设备能长期在线」的断层
 
