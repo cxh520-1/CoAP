@@ -114,7 +114,7 @@ Mooncakes 上已有 `sujy123456/mooncoap@0.1.1`（2026-10-04 发布）。两个�
 
 两边曾经各有一处对方没有的东西：它有 native socket 与 aiocoap 互通，本库有七份 RFC 的覆盖。这两处现在都补上了——`packages/udp` / `packages/tcp` 提供真实端点，`cmd/tcp-interop` 与 aiocoap 双向握手，记录见 [`docs/interop.txt`](docs/interop.txt)。剩下的差距回到协议覆盖本身。
 
-左列的「不支持」经过源码核对，不是转述文档：0.1.1 的已知选项表（`options.mbt`）只登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / 35 / 60，没有 6（Observe）、9（OSCORE）、23（Block2）、27（Block1）；未登记的关键选项按 `Unsupported("unknown critical option")` 拒绝；全仓库检索不到 Blockwise 状态、RFC 7641 订阅、`CSM` / `Ping` / `Pong` 信令与任何对称密码实现。它的测试规模是 57 个 `test` 块、默认 `preferred_target = "native"`；本库是 173 个测试，161 个跑在 wasm / wasm-gc / js 三后端，12 个跑在 native 的真实 socket 上（5 个 UDP、7 个 TCP，其中 4 个要先完成 TLS 或 DTLS 握手）。
+左列的「不支持」经过源码核对，不是转述文档：0.1.1 的已知选项表（`options.mbt`）只登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / 35 / 39 / 60 十四项，没有 6（Observe）、9（OSCORE）、23（Block2）、27（Block1）；未登记的关键选项按 `Unsupported("unknown critical option")` 拒绝；全仓库检索不到 Blockwise 状态、RFC 7641 订阅、`CSM` / `Ping` / `Pong` 信令与任何对称密码实现。它的测试规模是 60 个测试块（57 个 `test` 加 3 个 `async test`）、默认 `preferred_target = "native"`；本库是 173 个测试，161 个跑在 wasm / wasm-gc / js 三后端，12 个跑在 native 的真实 socket 上（5 个 UDP、7 个 TCP，其中 4 个要先完成 TLS 或 DTLS 握手）。
 
 ## 生命周期与责任边界
 
