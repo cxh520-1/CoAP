@@ -101,6 +101,7 @@ pub struct Server {
 pub fn Server::add(Self, Resource) -> Unit
 pub fn Server::discovery(Self, String) -> String
 pub fn Server::handle(Self, String, @wire.Message) -> @wire.Message?
+pub fn Server::handle_reliable(Self, String, @wire.Message) -> @wire.Message?
 pub fn Server::handle_wire(Self, String, Bytes) -> Result[Bytes?, @wire.DecodeError]
 pub fn Server::link_format(Self) -> String
 pub fn Server::new() -> Self

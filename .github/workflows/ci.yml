@@ -88,3 +88,36 @@ jobs:
             echo "docs/demo-udp.txt no longer matches the demo output"
             exit 1
           fi
+
+      - name: Install the reference implementation
+        run: |
+          # aiocoap is the peer in the interoperability step; it is the only
+          # dependency of this repository that is not built from source here.
+          python3 -m pip install --quiet aiocoap
+          python3 -c "import aiocoap; print('aiocoap', aiocoap.__file__)"
+
+      - name: Build the interop program
+        run: moon build --target native cmd/tcp-interop
+
+      - name: Interop, direction A: MoonBit client against an aiocoap server
+        run: |
+          # The peer answers, so a shared misunderstanding of RFC 8323 cannot
+          # make this pass: aiocoap decodes our frames or it does not.
+          python3 tools/interop/aiocoap_server.py 56842 hello "hello from aiocoap" &
+          PEER=$!
+          sleep 2
+          moon run --target native cmd/tcp-interop -- client 127.0.0.1:56842
+          kill "$PEER" 2>/dev/null || true
+          wait "$PEER" 2>/dev/null || true
+
+      - name: Interop, direction B: aiocoap client against a MoonBit server
+        run: |
+          # The peer's client is the judge here, and its transcript is printed
+          # rather than asserted, so a failure shows what aiocoap saw.
+          moon run --target native cmd/tcp-interop -- server 127.0.0.1:56841 &
+          SERVER=$!
+          sleep 2
+          python3 tools/interop/aiocoap_client.py coap+tcp://127.0.0.1:56841/hello | tee "$RUNNER_TEMP/interop.txt"
+          grep -q "GET -> 2.05" "$RUNNER_TEMP/interop.txt"
+          grep -q "hello from moonbit" "$RUNNER_TEMP/interop.txt"
+          wait "$SERVER"

@@ -318,6 +318,43 @@ pub fn Server::handle(
 }
 
 ///|
+/// Handle one request that arrived over a reliable transport, RFC 8323.
+///
+/// `handle` above is the datagram entry point: it answers with `Ack`, mirrors
+/// the request's message id, keeps a small cache so a retransmitted request
+/// gets the cached answer instead of running the handler twice, and turns a
+/// suppressed `No-Response` `CON` into an empty ACK.  None of that survives a
+/// reliable transport.  There is no type and no message id on the wire, the
+/// transport already guarantees delivery, and there is no ACK to send when a
+/// response is suppressed — RFC 7967 section 2.3 makes suppression plain
+/// silence there.  So this path keeps the dispatch rules and drops the
+/// datagram-only machinery.
+pub fn Server::handle_reliable(
+  self : Server,
+  remote : String,
+  msg : @wire.Message,
+) -> @wire.Message? {
+  if msg.typ() == @wire.Rst {
+    // RFC 8323 section 3.6: Reset has no meaning on a reliable transport.
+    return None
+  }
+  if !msg.code().is_request() {
+    // A response arriving at a server belongs to a connection the core does
+    // not track; the connection layer classifies it before this point.
+    return None
+  }
+  match self.respond(remote, msg) {
+    None => None
+    Some(reply) =>
+      if suppressed(msg, reply.code()) {
+        None
+      } else {
+        Some(self.build_reply(msg, reply, reliable=true))
+      }
+  }
+}
+
+///|
 /// Whether the request's No-Response option asks for this class to be dropped
 /// (RFC 7967 section 2.1).
 ///
@@ -726,19 +763,30 @@ fn Server::accept_upload(
 /// Turn a handler response into a wire message: match the request's message
 /// type, reuse its token, and apply Block2 when the body does not fit one
 /// block.
+///
+/// `reliable` is set for RFC 8323 transports, where neither the type nor the
+/// message id exists on the wire.  The reply then carries `Non` and id zero,
+/// which is what the peer expects to decode: the token is the only field that
+/// correlates a response with its request there.
 fn Server::build_reply(
   self : Server,
   request : @wire.Message,
   reply : Response,
+  reliable~ : Bool = false,
 ) -> @wire.Message {
-  let typ = match request.typ() {
-    @wire.Con => @wire.Ack
-    _ => @wire.Non
+  let typ = if reliable {
+    @wire.Non
+  } else {
+    match request.typ() {
+      @wire.Con => @wire.Ack
+      _ => @wire.Non
+    }
   }
+  let message_id = if reliable { 0 } else { request.message_id() }
   let mut out = @wire.Message::new(
     typ,
     reply.code(),
-    request.message_id(),
+    message_id,
     request.token(),
   )
   for opt in reply.options() {
