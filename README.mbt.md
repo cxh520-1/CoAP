@@ -110,7 +110,7 @@ Mooncakes 上已有 `sujy123456/mooncoap@0.1.1`（2026-10-04 发布）。两个�
 | 内容协商 | `Accept` 支持单表示 | 声明格式与 `Accept` 比对，不符回 `4.06` |
 | 响应类抑制 RFC 7967 | 未实现（选项 258 不在选项表） | `No-Response` 位图抑制，CON 仍回空 ACK |
 | 大表示订阅 RFC 7959 §3.4 | 结构上不可能（无 Observe / Blockwise） | 通知只带首块 + `Block2` + `Size2` + ETag，其余由普通 GET 补齐 |
-| 外部互通 | 有 aiocoap 双向互通脚本 | 有：aiocoap 0.4.17（TCP 双向）、OpenSSL（TLS 与 DTLS 双向）、libcoap（UDP 与 DTLS 双向），四组脚本都在 CI 里跑 |
+| 外部互通 | 有 aiocoap 双向互通脚本 | 有：aiocoap 0.4.17（TCP 双向）、OpenSSL 3.5.5（TLS 双向；DTLS 由它的 `s_client` 当客户端，另一方向由 libcoap 的 OpenSSL 后端承担）、libcoap 4.3.4（明文 UDP 与 DTLS 各双向），四组脚本都在 CI 里跑 |
 
 两边曾经各有一处对方没有的东西：它有 native socket 与 aiocoap 互通，本库有七份 RFC 的覆盖。这两处现在都补上了——`packages/udp` / `packages/tcp` 提供真实端点，`cmd/tcp-interop` 与 aiocoap 双向握手，记录见 [`docs/interop.txt`](docs/interop.txt)。剩下的差距回到协议覆盖本身。
 
@@ -187,7 +187,7 @@ S->C ACK mid=10 2.03 Valid tok=0000000a path=/ payload=0B          | 6443000a000
 
 `cmd/secure-interop` 换掉的是记录层：它不做 CoAP，只把 TLS 与 DTLS 当成一条字节管道——握手，发一行文本，把对端回来的东西打印出来。对端是 OpenSSL 3.5.5。TLS 方向 A 里 `s_server -rev` 会把收到的一行倒着写回来，所以客户端打印的 `tneilc tibnoom morf olleh` 正好证明 OpenSSL 解开的字节与我们发出的完全一致；方向 B 里 `s_client` 当裁判，它打印的 `hello from moonbit server` 来自我们的 TLS 服务端。两个方向都协商到 `PSK-AES128-CCM8`。DTLS 只有方向 B：`s_server -dtls1_2` 在 OpenSSL 3.5 上会在客户端连上之前就从 accept 循环返回（日志里是 ACCEPT 紧接 DONE，0 次握手），而且它明确拒绝 `-rev`；DTLS 的另一个方向由 libcoap 的 `coap-server` 承担，它的 DTLS 就是 OpenSSL。记录见 [`docs/interop-secure.txt`](docs/interop-secure.txt)。
 
-`cmd/udp-interop` 换掉的是上层：CoAP 还是那套 `Server::handle_wire`，对端换成 libcoap 4.3.4。CI 现场用 OpenSSL 后端编译它，而不是装发行版包——发行版常常链 GnuTLS，PSK 的优先级字符串与可用套件是另一个问题，混在一起会让失败原因说不清。四个方向各跑一遍：`coap-client` 取我们明文的 `/hello`，我们的客户端取它 `/time`，再把这两趟换成 `coaps://`。
+`cmd/udp-interop` 换掉的是上层：CoAP 还是那套 `Server::handle_wire`，对端换成 libcoap 4.3.4。CI 现场用 OpenSSL 后端编译它，而不是装发行版包——发行版常常链 GnuTLS，PSK 的优先级字符串与可用套件是另一个问题，混在一起会让失败原因说不清。四个方向各跑一遍：`coap-client` 取我们明文的 `/hello`，我们的客户端取它 `/time`，再把这两趟换成 `coaps://`。方向 D 第一次跑是失败的，原因值得留在记录里：`coap-server -p N` 的 DTLS 端点在 `N+1`，我们把 ClientHello 发到了明文端口，libcoap 的日志是 `discard malformed PDU`——对一个「以为是 CoAP 报文、其实是握手」的数据报，这个判断完全正确。完整记录见 [`docs/interop-secure.txt`](docs/interop-secure.txt)。
 
 有一处细节只在真实对端上暴露，值得写下来：`TLS_PSK_WITH_AES_128_CCM_8` 的 tag 只有 8 字节，OpenSSL 的默认安全等级（2）把它算作 64 位强度，直接从候选表里剔除，于是第一次运行得到的是 `no shared cipher`。脚本因此在两端显式要求 `@SECLEVEL=0`；libcoap 4.3.4 没有能指定套件的命令行开关（它的 `-c` 是 certfile），PSK 跑用的是 `PSK:!NULL`，安全等级改由 `OPENSSL_CONF` 指向的配置文件降低。这是测试配置的说明，不是本库对安全等级的主张：要装到真实设备上，应当换成带 16 字节 tag 的套件，而那不在本库范围内（见「明确不做」）。
 

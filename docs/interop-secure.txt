@@ -1,0 +1,122 @@
+TLS 1.2 and DTLS 1.2 (TLS_PSK_WITH_AES_128_CCM_8) against OpenSSL 3.5.5,
+and CoAP over UDP and over DTLS against libcoap 4.3.4.
+Recorded from the CI log of run 47519787912 on ubuntu-latest.
+
+The peer owns everything below CoAP here.  For TLS and DTLS that peer is
+OpenSSL, which parses our ClientHello, our key schedule and our records, and
+produces the records we decrypt; for CoAP over DTLS it is libcoap, whose DTLS
+is OpenSSL's.  A unit test in packages/tls can only prove that both ends of
+this repository agree with each other, which is exactly the class of mistake
+the two hello version fields used to hide: a DTLS hello that said 0x0303 is
+self-consistent and wrong, and only a foreign parser rejects it.
+
+Suite selection: TLS_PSK_WITH_AES_128_CCM_8 has an eight byte AEAD tag, which
+OpenSSL counts as 64 bits of strength and drops at its default security level
+2.  Both sides therefore ask for @SECLEVEL=0 (libcoap through OPENSSL_CONF).
+This is a property of the test, not a claim about the suite; RFC 7252 9.1.3
+names it for provisioning, and a device should use the 16 byte variant.
+
+== TLS, direction A: MoonBit client, OpenSSL server (s_server -rev) ==
+
+  $ openssl s_server -accept 56851 -tls1_2 -nocert \
+      -psk 6d6f6f6e6269742d696e7465726f702d70736b \
+      -cipher PSK-AES128-CCM8:@SECLEVEL=0 -rev &
+  $ moon run --target native cmd/secure-interop -- \
+      tls-client 127.0.0.1:56851 moonbit-interop-psk moonbit
+
+  tls-client: established, sent 'hello from moonbit client'
+  tls-client: received 'tneilc tibnoom morf olleh'
+  Protocol version: TLSv1.2
+  Ciphersuite: PSK-AES128-CCM8
+
+  (s_server reverses one line, so the newline it echoes back comes first;
+  the reversed text is the whole point — OpenSSL decrypted precisely the
+  bytes we encrypted, and we decrypted its answer.)
+
+== TLS, direction B: OpenSSL client (s_client), MoonBit server ==
+
+  $ moon run --target native cmd/secure-interop -- \
+      tls-server 127.0.0.1:56852 moonbit-interop-psk moonbit &
+  $ printf 'hello from openssl' | openssl s_client -connect 127.0.0.1:56852 \
+      -tls1_2 -psk 6d6f6f6e6269742d696e7465726f702d70736b \
+      -psk_identity moonbit -cipher PSK-AES128-CCM8:@SECLEVEL=0 -quiet
+
+  tls-server: listening on 127.0.0.1:56852
+  tls-server: received 'hello from openssl'
+  tls-server: replied 'hello from moonbit server'
+  s_client received: 'hello from moonbit server'
+
+== DTLS, one direction: OpenSSL client (s_client -dtls1_2), MoonBit server ==
+
+  $ moon run --target native cmd/secure-interop -- \
+      dtls-server 127.0.0.1:56854 moonbit-interop-psk moonbit &
+  $ printf 'hello from openssl' | openssl s_client -dtls1_2 \
+      -connect 127.0.0.1:56854 -psk 6d6f6f6e6269742d696e7465726f702d70736b \
+      -psk_identity moonbit -cipher PSK-AES128-CCM8:@SECLEVEL=0 -quiet
+
+  dtls-server: listening on 127.0.0.1:56854
+  dtls-server: received 'hello from openssl'
+  dtls-server: replied 'hello from moonbit server'
+  s_client received: 'hello from moonbit server'
+
+  This direction exercises what a stream does not have: OpenSSL's client sends
+  its first ClientHello without a cookie, we answer with HelloVerifyRequest,
+  it retransmits with the cookie, and only then does the handshake proceed on
+  epoch 0 with explicit sequence numbers.  None of that is visible to a peer
+  that shares our bugs.
+
+  The reverse direction is not in this script, for a reason that is about
+  OpenSSL rather than about us: `s_server -dtls1_2` (3.5.5) returns from its
+  accept loop before any client connects — the log shows ACCEPT followed
+  immediately by DONE, zero handshakes — and it rejects `-rev` outright for
+  DTLS.  An OpenSSL-backed DTLS server that does work exists in libcoap, so
+  direction D below is our client against it.
+
+== CoAP over UDP and over DTLS against libcoap ==
+
+  $ coap-client -m get coap://127.0.0.1:56861/hello          (A)
+  hello from moonbit
+  udp-interop: listening on 127.0.0.1:56861
+  udp-interop: served 1 datagrams, answered 1
+
+  $ coap-server -A 127.0.0.1 -p 56862 &
+  $ moon run --target native cmd/udp-interop -- client 127.0.0.1:56862 /time  (B)
+  udp-interop: GET -> 2.05
+  udp-interop: body 'Dec 05 12:30:43'
+
+  $ coap-client -m get -u moonbit -k moonbit-interop-psk \
+      coaps://127.0.0.1:56863/hello                          (C)
+  hello from moonbit
+  udp-interop: listening on 127.0.0.1:56863 (DTLS)
+  udp-interop: 1 handshake(s), 5 datagrams, answered 1
+
+  $ coap-server -A 127.0.0.1 -p 56864 -u moonbit -k moonbit-interop-psk &
+  $ moon run --target native cmd/udp-interop -- \
+      dtls-client 127.0.0.1:56865 /time moonbit-interop-psk     (D)
+  udp-interop: GET -> 2.05
+  udp-interop: body 'Dec 05 12:30:47'
+
+  Direction D connects to 56865, not 56864: `coap-server -p N` serves plain
+  CoAP on N and DTLS on N+1.  The first run of this direction sent a DTLS
+  ClientHello to the plain port and libcoap logged `discard malformed PDU`,
+  which is the correct response to a CoAP datagram that turned out to be a
+  handshake — the mistake was ours, and it looked exactly like a broken
+  handshake until the port was read out of libcoap's source.
+
+What each direction catches that the others cannot:
+
+- TLS A catches a key schedule that only we can invert: OpenSSL's reversal is
+  computed after it decrypted our record, so a wrong master secret or a wrong
+  AAD layout yields garbage rather than a reversal.
+- TLS B catches a server that cannot parse a hello it did not write, and a
+  record layer that leaks the handshake into application data — s_client
+  prints whatever arrives, including a Finished message read as text.
+- DTLS catches a missing cookie exchange, a wrong epoch in the record header,
+  and an anti-replay window that discards its own retransmissions.
+- libcoap C catches a CoAP message that our DTLS layer protects but libcoap's
+  parser then rejects; it prints the payload only if the datagram inside the
+  record is a valid CoAP message.
+- libcoap D is the only place where our client talks to a foreign DTLS server;
+  the 2.05 plus libcoap's own `/time` payload is the proof.
+
+Every one of these runs on each push; a failure in any of them fails the build.
