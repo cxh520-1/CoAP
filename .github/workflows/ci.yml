@@ -119,5 +119,6 @@ jobs:
           sleep 2
           python3 tools/interop/aiocoap_client.py coap+tcp://127.0.0.1:56841/hello | tee "$RUNNER_TEMP/interop.txt"
           grep -q "GET -> 2.05" "$RUNNER_TEMP/interop.txt"
+          grep -q "POST -> 2.04" "$RUNNER_TEMP/interop.txt"
           grep -q "hello from moonbit" "$RUNNER_TEMP/interop.txt"
           wait "$SERVER"

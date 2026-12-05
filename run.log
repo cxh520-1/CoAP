@@ -1,0 +1,404 @@
+check-build-test	Set up job	﻿2026-12-05T11:24:59.4111994Z Current runner version: '2.338.2'
+check-build-test	Set up job	2026-12-05T11:24:59.4137203Z ##[group]Runner Image Provisioner
+check-build-test	Set up job	2026-12-05T11:24:59.4138390Z Hosted Compute Agent
+check-build-test	Set up job	2026-12-05T11:24:59.4138961Z Version: 20261111.635
+check-build-test	Set up job	2026-12-05T11:24:59.4139589Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+check-build-test	Set up job	2026-12-05T11:24:59.4140309Z Build Date: 2026-11-11T01:49:01Z
+check-build-test	Set up job	2026-12-05T11:24:59.4140917Z Worker ID: {7d5c6e03-8caf-4304-8f85-8ee66552bcfd}
+check-build-test	Set up job	2026-12-05T11:24:59.4141610Z Region: eastus3
+check-build-test	Set up job	2026-12-05T11:24:59.4142114Z Cloud: Azure
+check-build-test	Set up job	2026-12-05T11:24:59.4142991Z ##[endgroup]
+check-build-test	Set up job	2026-12-05T11:24:59.4144600Z ##[group]Operating System
+check-build-test	Set up job	2026-12-05T11:24:59.4145201Z Ubuntu
+check-build-test	Set up job	2026-12-05T11:24:59.4145722Z 26.04.1
+check-build-test	Set up job	2026-12-05T11:24:59.4146202Z LTS
+check-build-test	Set up job	2026-12-05T11:24:59.4146677Z ##[endgroup]
+check-build-test	Set up job	2026-12-05T11:24:59.4147219Z ##[group]Runner Image
+check-build-test	Set up job	2026-12-05T11:24:59.4147785Z Image: ubuntu-26.04
+check-build-test	Set up job	2026-12-05T11:24:59.4148323Z Version: 20261129.15.1
+check-build-test	Set up job	2026-12-05T11:24:59.4149292Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+check-build-test	Set up job	2026-12-05T11:24:59.4150939Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+check-build-test	Set up job	2026-12-05T11:24:59.4151823Z ##[endgroup]
+check-build-test	Set up job	2026-12-05T11:24:59.4152960Z ##[group]GITHUB_TOKEN Permissions
+check-build-test	Set up job	2026-12-05T11:24:59.4155055Z Contents: read
+check-build-test	Set up job	2026-12-05T11:24:59.4155672Z Metadata: read
+check-build-test	Set up job	2026-12-05T11:24:59.4156196Z Packages: read
+check-build-test	Set up job	2026-12-05T11:24:59.4156693Z ##[endgroup]
+check-build-test	Set up job	2026-12-05T11:24:59.4158746Z Secret source: Actions
+check-build-test	Set up job	2026-12-05T11:24:59.4159583Z Cache mode: write
+check-build-test	Set up job	2026-12-05T11:24:59.4160446Z Prepare workflow directory
+check-build-test	Set up job	2026-12-05T11:24:59.4497259Z Prepare all required actions
+check-build-test	Set up job	2026-12-05T11:24:59.4569169Z Getting action download info
+check-build-test	Set up job	2026-12-05T11:24:59.6482190Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+check-build-test	Set up job	2026-12-05T11:24:59.8114248Z Complete job name: check-build-test
+check-build-test	Run actions/checkout@v4	﻿2026-12-05T11:24:59.9148520Z ##[group]Run actions/checkout@v4
+check-build-test	Run actions/checkout@v4	2026-12-05T11:24:59.9151434Z with:
+check-build-test	Run actions/checkout@v4	2026-12-05T11:24:59.9152967Z   repository: cxh520-1/CoAP
+check-build-test	Run actions/checkout@v4	2026-12-05T11:24:59.9159632Z   token: ***
+check-build-test	Run actions/checkout@v4	2026-12-05T11:24:59.9161566Z   ssh-strict: true
+check-build-test	Run actions/checkout@v4	2026-12-05T11:24:59.9162563Z   ssh-user: git
+check-build-test	Run actions/checkout@v4	2026-12-05T11:24:59.9163975Z   persist-credentials: true
+check-build-test	Run actions/checkout@v4	2026-12-05T11:24:59.9164822Z   clean: true
+check-build-test	Run actions/checkout@v4	2026-12-05T11:24:59.9165354Z   sparse-checkout-cone-mode: true
+check-build-test	Run actions/checkout@v4	2026-12-05T11:24:59.9165962Z   fetch-depth: 1
+check-build-test	Run actions/checkout@v4	2026-12-05T11:24:59.9166449Z   fetch-tags: false
+check-build-test	Run actions/checkout@v4	2026-12-05T11:24:59.9166955Z   show-progress: true
+check-build-test	Run actions/checkout@v4	2026-12-05T11:24:59.9167788Z   lfs: false
+check-build-test	Run actions/checkout@v4	2026-12-05T11:24:59.9168303Z   submodules: false
+check-build-test	Run actions/checkout@v4	2026-12-05T11:24:59.9168860Z   set-safe-directory: true
+check-build-test	Run actions/checkout@v4	2026-12-05T11:24:59.9170620Z   allow-unsafe-pr-checkout: false
+check-build-test	Run actions/checkout@v4	2026-12-05T11:24:59.9173247Z ##[endgroup]
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2000896Z Syncing repository: cxh520-1/CoAP
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2005644Z ##[group]Getting Git version info
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2007226Z Working directory is '/home/runner/work/CoAP/CoAP'
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2010322Z [command]/usr/bin/git version
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2011366Z git version 2.56.1
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2015794Z ##[endgroup]
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2028022Z Temporarily overriding HOME='/home/runner/work/_temp/a6678482-3224-4d74-b0ae-27c5f48ddad8' before making global git config changes
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2032760Z Adding repository directory to the temporary git global config as a safe directory
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2036752Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/CoAP/CoAP
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2074270Z Deleting the contents of '/home/runner/work/CoAP/CoAP'
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2078424Z ##[group]Initializing the repository
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2082015Z [command]/usr/bin/git init /home/runner/work/CoAP/CoAP
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2178966Z hint: Using 'master' as the name for the initial branch. This default branch name
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2182939Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2186885Z hint: to use in all of your new repositories, which will suppress this warning,
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2190358Z hint: call:
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2192510Z hint:
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2194566Z hint: 	git config --global init.defaultBranch <name>
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2197075Z hint:
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2199357Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2202649Z hint: 'development'. The just-created branch can be renamed via this command:
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2205557Z hint:
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2207722Z hint: 	git branch -m <name>
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2209694Z hint:
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2212082Z hint: Disable this message with "git config set advice.defaultBranchName false"
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2216088Z Initialized empty Git repository in /home/runner/work/CoAP/CoAP/.git/
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2221927Z [command]/usr/bin/git remote add origin https://github.com/cxh520-1/CoAP
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2258126Z ##[endgroup]
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2260698Z ##[group]Disabling automatic garbage collection
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2262540Z [command]/usr/bin/git config --local gc.auto 0
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2303710Z ##[endgroup]
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2306070Z ##[group]Setting up auth
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2310982Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2348332Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2815922Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.2847939Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.3108327Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.3142231Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.3370820Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.3409566Z ##[endgroup]
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.3411660Z ##[group]Fetching the repository
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.3420893Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +515ec283245a5d53ca7714230e314e43afc7dc72:refs/remotes/origin/main
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.6404283Z From https://github.com/cxh520-1/CoAP
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.6406436Z  * [new ref]         515ec283245a5d53ca7714230e314e43afc7dc72 -> origin/main
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.6411425Z ##[endgroup]
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.6413939Z ##[group]Determining the checkout info
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.6416470Z ##[endgroup]
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.6418123Z [command]/usr/bin/git sparse-checkout disable
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.6473199Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.6508123Z ##[group]Checking out the ref
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.6511499Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.6648190Z Switched to a new branch 'main'
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.6656012Z branch 'main' set up to track 'origin/main'.
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.6661590Z ##[endgroup]
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.6703968Z [command]/usr/bin/git log -1 --format=%H
+check-build-test	Run actions/checkout@v4	2026-12-05T11:25:00.6726619Z 515ec283245a5d53ca7714230e314e43afc7dc72
+check-build-test	Install MoonBit	﻿2026-12-05T11:25:00.7028325Z ##[group]Run curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+check-build-test	Install MoonBit	2026-12-05T11:25:00.7031074Z ^[[36;1mcurl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash^[[0m
+check-build-test	Install MoonBit	2026-12-05T11:25:00.7032825Z ^[[36;1mecho "$HOME/.moon/bin" >> "$GITHUB_PATH"^[[0m
+check-build-test	Install MoonBit	2026-12-05T11:25:00.7060309Z shell: /usr/bin/bash -e {0}
+check-build-test	Install MoonBit	2026-12-05T11:25:00.7061537Z ##[endgroup]
+check-build-test	Install MoonBit	2026-12-05T11:25:01.1174220Z Downloading moonbit ...
+check-build-test	Install MoonBit	2026-12-05T11:25:01.2236523Z 
+check-build-test	Install MoonBit	2026-12-05T11:25:01.3239538Z ########################                                                  34.7%
+check-build-test	Install MoonBit	2026-12-05T11:25:01.3618806Z ##########################################################                81.4%
+check-build-test	Install MoonBit	2026-12-05T11:25:01.3620063Z ######################################################################## 100.0%
+check-build-test	Install MoonBit	2026-12-05T11:25:02.7943076Z Downloading core ...
+check-build-test	Install MoonBit	2026-12-05T11:25:02.8335595Z 
+check-build-test	Install MoonBit	2026-12-05T11:25:02.8337285Z ######################################################################## 100.0%
+check-build-test	Install MoonBit	2026-12-05T11:25:02.8862928Z Bundling core ...
+check-build-test	Install MoonBit	2026-12-05T11:25:08.1473355Z Finished. moon: ran 525 tasks, now up to date
+check-build-test	Install MoonBit	2026-12-05T11:25:08.1759567Z moonbit was installed successfully to ~/.moon 
+check-build-test	Install MoonBit	2026-12-05T11:25:08.1814574Z To verify the downloaded binaries, check https://www.moonbitlang.com/download#verifying-binaries for instructions.
+check-build-test	Install MoonBit	2026-12-05T11:25:08.1816409Z To know how to add shell completions, run 'moon shell-completion --help'
+check-build-test	Install MoonBit	2026-12-05T11:25:08.1817181Z Added "~/.moon/bin" to $PATH in "~/.bashrc" 
+check-build-test	Install MoonBit	2026-12-05T11:25:08.1817782Z To get started, run: 
+check-build-test	Install MoonBit	2026-12-05T11:25:08.1818418Z   source ~/.bashrc 
+check-build-test	Install MoonBit	2026-12-05T11:25:08.1819050Z   moon help 
+check-build-test	Refresh the registry index	﻿2026-12-05T11:25:08.1872036Z ##[group]Run # `moonbitlang/async` only appears in a recent index; the snapshot the
+check-build-test	Refresh the registry index	2026-12-05T11:25:08.1872770Z ^[[36;1m# `moonbitlang/async` only appears in a recent index; the snapshot the^[[0m
+check-build-test	Refresh the registry index	2026-12-05T11:25:08.1873622Z ^[[36;1m# installer ships is older, and dependency resolution fails without it.^[[0m
+check-build-test	Refresh the registry index	2026-12-05T11:25:08.1874292Z ^[[36;1mmoon update^[[0m
+check-build-test	Refresh the registry index	2026-12-05T11:25:08.1901624Z shell: /usr/bin/bash -e {0}
+check-build-test	Refresh the registry index	2026-12-05T11:25:08.1902173Z ##[endgroup]
+check-build-test	Refresh the registry index	2026-12-05T11:25:09.6474773Z Registry index cloned successfully
+check-build-test	Refresh the registry index	2026-12-05T11:25:10.1192255Z Symbols updated successfully
+check-build-test	Show toolchain version	﻿2026-12-05T11:25:10.1239283Z ##[group]Run moon version
+check-build-test	Show toolchain version	2026-12-05T11:25:10.1239749Z ^[[36;1mmoon version^[[0m
+check-build-test	Show toolchain version	2026-12-05T11:25:10.1261707Z shell: /usr/bin/bash -e {0}
+check-build-test	Show toolchain version	2026-12-05T11:25:10.1262118Z ##[endgroup]
+check-build-test	Show toolchain version	2026-12-05T11:25:10.1397598Z moon 0.1.20261126 (ccd306a 2026-11-26)
+check-build-test	README.md must mirror README.mbt.md	﻿2026-12-05T11:25:10.1437935Z ##[group]Run # README.mbt.md is the source of truth: its `mbt check` block is
+check-build-test	README.md must mirror README.mbt.md	2026-12-05T11:25:10.1438549Z ^[[36;1m# README.mbt.md is the source of truth: its `mbt check` block is^[[0m
+check-build-test	README.md must mirror README.mbt.md	2026-12-05T11:25:10.1439099Z ^[[36;1m# compiled and executed below. README.md exists only because GitHub^[[0m
+check-build-test	README.md must mirror README.mbt.md	2026-12-05T11:25:10.1439639Z ^[[36;1m# renders that name on the repo front page, and a symlink cannot be^[[0m
+check-build-test	README.md must mirror README.mbt.md	2026-12-05T11:25:10.1440190Z ^[[36;1m# committed from a Windows checkout, so keep the two byte-identical.^[[0m
+check-build-test	README.md must mirror README.mbt.md	2026-12-05T11:25:10.1440676Z ^[[36;1mif ! cmp -s README.md README.mbt.md; then^[[0m
+check-build-test	README.md must mirror README.mbt.md	2026-12-05T11:25:10.1441205Z ^[[36;1m  echo "README.md and README.mbt.md diverge; run: cp README.mbt.md README.md"^[[0m
+check-build-test	README.md must mirror README.mbt.md	2026-12-05T11:25:10.1441676Z ^[[36;1m  diff -u README.md README.mbt.md | head -40^[[0m
+check-build-test	README.md must mirror README.mbt.md	2026-12-05T11:25:10.1442083Z ^[[36;1m  exit 1^[[0m
+check-build-test	README.md must mirror README.mbt.md	2026-12-05T11:25:10.1442372Z ^[[36;1mfi^[[0m
+check-build-test	README.md must mirror README.mbt.md	2026-12-05T11:25:10.1463278Z shell: /usr/bin/bash -e {0}
+check-build-test	README.md must mirror README.mbt.md	2026-12-05T11:25:10.1463973Z ##[endgroup]
+check-build-test	Format check	﻿2026-12-05T11:25:10.1607673Z ##[group]Run moon fmt --check
+check-build-test	Format check	2026-12-05T11:25:10.1608084Z ^[[36;1mmoon fmt --check^[[0m
+check-build-test	Format check	2026-12-05T11:25:10.1627823Z shell: /usr/bin/bash -e {0}
+check-build-test	Format check	2026-12-05T11:25:10.1628194Z ##[endgroup]
+check-build-test	Format check	2026-12-05T11:25:10.3255700Z Finished. moon: ran 63 tasks, now up to date
+check-build-test	Type check	﻿2026-12-05T11:25:10.3313616Z ##[group]Run moon check --deny-warn
+check-build-test	Type check	2026-12-05T11:25:10.3314070Z ^[[36;1mmoon check --deny-warn^[[0m
+check-build-test	Type check	2026-12-05T11:25:10.3337489Z shell: /usr/bin/bash -e {0}
+check-build-test	Type check	2026-12-05T11:25:10.3337859Z ##[endgroup]
+check-build-test	Type check	2026-12-05T11:25:10.3451979Z Downloading moonbitlang/async@0.22.4
+check-build-test	Type check	2026-12-05T11:25:11.0820837Z Finished. moon: ran 42 tasks, now up to date
+check-build-test	Interface files are up to date	﻿2026-12-05T11:25:11.0872247Z ##[group]Run # `moon check` rewrites pkg.generated.mbti; a dirty tree here means a
+check-build-test	Interface files are up to date	2026-12-05T11:25:11.0872933Z ^[[36;1m# `moon check` rewrites pkg.generated.mbti; a dirty tree here means a^[[0m
+check-build-test	Interface files are up to date	2026-12-05T11:25:11.0873750Z ^[[36;1m# public signature changed without the committed .mbti following it.^[[0m
+check-build-test	Interface files are up to date	2026-12-05T11:25:11.0874345Z ^[[36;1mif ! git diff --quiet -- '**/pkg.generated.mbti' 'pkg.generated.mbti'; then^[[0m
+check-build-test	Interface files are up to date	2026-12-05T11:25:11.0874892Z ^[[36;1m  echo "pkg.generated.mbti is stale; commit the regenerated files"^[[0m
+check-build-test	Interface files are up to date	2026-12-05T11:25:11.0875569Z ^[[36;1m  git diff --stat -- '**/pkg.generated.mbti' 'pkg.generated.mbti'^[[0m
+check-build-test	Interface files are up to date	2026-12-05T11:25:11.0876024Z ^[[36;1m  exit 1^[[0m
+check-build-test	Interface files are up to date	2026-12-05T11:25:11.0876325Z ^[[36;1mfi^[[0m
+check-build-test	Interface files are up to date	2026-12-05T11:25:11.0897591Z shell: /usr/bin/bash -e {0}
+check-build-test	Interface files are up to date	2026-12-05T11:25:11.0897953Z ##[endgroup]
+check-build-test	Test (wasm)	﻿2026-12-05T11:25:11.0994045Z ##[group]Run moon test
+check-build-test	Test (wasm)	2026-12-05T11:25:11.0994445Z ^[[36;1mmoon test^[[0m
+check-build-test	Test (wasm)	2026-12-05T11:25:11.1013658Z shell: /usr/bin/bash -e {0}
+check-build-test	Test (wasm)	2026-12-05T11:25:11.1014046Z ##[endgroup]
+check-build-test	Test (wasm)	2026-12-05T11:25:13.0069160Z Total tests: 144, passed: 144, failed: 0.
+check-build-test	Test (wasm-gc)	﻿2026-12-05T11:25:13.0134143Z ##[group]Run moon test --target wasm-gc
+check-build-test	Test (wasm-gc)	2026-12-05T11:25:13.0134566Z ^[[36;1mmoon test --target wasm-gc^[[0m
+check-build-test	Test (wasm-gc)	2026-12-05T11:25:13.0155817Z shell: /usr/bin/bash -e {0}
+check-build-test	Test (wasm-gc)	2026-12-05T11:25:13.0156236Z ##[endgroup]
+check-build-test	Test (wasm-gc)	2026-12-05T11:25:14.5981961Z Total tests: 144, passed: 144, failed: 0.
+check-build-test	Test (js)	﻿2026-12-05T11:25:14.6032578Z ##[group]Run moon test --target js
+check-build-test	Test (js)	2026-12-05T11:25:14.6033006Z ^[[36;1mmoon test --target js^[[0m
+check-build-test	Test (js)	2026-12-05T11:25:14.6054714Z shell: /usr/bin/bash -e {0}
+check-build-test	Test (js)	2026-12-05T11:25:14.6055143Z ##[endgroup]
+check-build-test	Test (js)	2026-12-05T11:25:18.4040526Z Total tests: 144, passed: 144, failed: 0.
+check-build-test	Type check (native)	﻿2026-12-05T11:25:18.4090845Z ##[group]Run moon check --target native --deny-warn
+check-build-test	Type check (native)	2026-12-05T11:25:18.4091323Z ^[[36;1mmoon check --target native --deny-warn^[[0m
+check-build-test	Type check (native)	2026-12-05T11:25:18.4112319Z shell: /usr/bin/bash -e {0}
+check-build-test	Type check (native)	2026-12-05T11:25:18.4112676Z ##[endgroup]
+check-build-test	Type check (native)	2026-12-05T11:25:18.9794949Z Finished. moon: ran 58 tasks, now up to date
+check-build-test	Test (native, including the real socket tests)	﻿2026-12-05T11:25:18.9852426Z ##[group]Run moon test --target native
+check-build-test	Test (native, including the real socket tests)	2026-12-05T11:25:18.9853054Z ^[[36;1mmoon test --target native^[[0m
+check-build-test	Test (native, including the real socket tests)	2026-12-05T11:25:18.9883178Z shell: /usr/bin/bash -e {0}
+check-build-test	Test (native, including the real socket tests)	2026-12-05T11:25:18.9883906Z ##[endgroup]
+check-build-test	Test (native, including the real socket tests)	2026-12-05T11:25:32.5614560Z /home/runner/work/CoAP/CoAP/.mooncakes/moonbitlang/async/src/internal/event_loop/thread_pool.c: In function ‘cancellation_signal_handler’:
+check-build-test	Test (native, including the real socket tests)	2026-12-05T11:25:32.5616132Z /home/runner/work/CoAP/CoAP/.mooncakes/moonbitlang/async/src/internal/event_loop/thread_pool.c:470:5: warning: ignoring return value of ‘write’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+check-build-test	Test (native, including the real socket tests)	2026-12-05T11:25:32.5617281Z   470 |     write(pool.notify_send, &data, sizeof(data));
+check-build-test	Test (native, including the real socket tests)	2026-12-05T11:25:32.5617762Z       |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+check-build-test	Test (native, including the real socket tests)	2026-12-05T11:25:33.1000155Z Total tests: 152, passed: 152, failed: 0.
+check-build-test	Build the demo	﻿2026-12-05T11:25:33.1052293Z ##[group]Run moon build cmd/demo
+check-build-test	Build the demo	2026-12-05T11:25:33.1052719Z ^[[36;1mmoon build cmd/demo^[[0m
+check-build-test	Build the demo	2026-12-05T11:25:33.1074346Z shell: /usr/bin/bash -e {0}
+check-build-test	Build the demo	2026-12-05T11:25:33.1074772Z ##[endgroup]
+check-build-test	Build the demo	2026-12-05T11:25:33.3928381Z Finished. moon: ran 11 tasks, now up to date
+check-build-test	Build the demo	2026-12-05T11:25:33.3929083Z Artifacts:
+check-build-test	Build the demo	2026-12-05T11:25:33.3929622Z   cxh520-1/coap/cmd/demo  wasm  /home/runner/work/CoAP/CoAP/_build/wasm/debug/build/cmd/demo/demo.wasm
+check-build-test	Run the demo	﻿2026-12-05T11:25:33.3978506Z ##[group]Run moon run cmd/demo
+check-build-test	Run the demo	2026-12-05T11:25:33.3978908Z ^[[36;1mmoon run cmd/demo^[[0m
+check-build-test	Run the demo	2026-12-05T11:25:33.3999901Z shell: /usr/bin/bash -e {0}
+check-build-test	Run the demo	2026-12-05T11:25:33.4000373Z ##[endgroup]
+check-build-test	Run the demo	2026-12-05T11:25:33.4399265Z 
+check-build-test	Run the demo	2026-12-05T11:25:33.4404937Z === 1. CoRE Link Format discovery ===
+check-build-test	Run the demo	2026-12-05T11:25:33.4418037Z C->S CON mid=0 GET tok=00000000 path=/.well-known/core payload=0B  | 4401000000000000bb2e77656c6c2d6b6e6f776e04636f7265
+check-build-test	Run the demo	2026-12-05T11:25:33.4447654Z S->C ACK mid=0 2.05 Content tok=00000000 path=/ payload=214B       | 644500000000000044027ddd2d8128ff3c2f73656e736f72732f74656d703e3b72743d2274656d70657261747572652d63223b63743d303b7469746c653d22526f6f6d2074656d7065726174757265223b6f62732c3c2f636f6e6669673e3b72743d226170706c69636174696f6e2f6f637465742d73747265616d223b63743d34323b7469746c653d2244657669636520636f6e66696775726174696f6e222c3c2f6669726d776172653e3b72743d226170706c69636174696f6e2f6f637465742d73747265616d223b63743d34323b7469746c653d224669726d7761726520696d61676522
+check-build-test	Run the demo	2026-12-05T11:25:33.4451626Z      resources: </sensors/temp>;rt="temperature-c";ct=0;title="Room temperature";obs,</config>;rt="application/octet-stream";ct=42;title="Device configuration",</firmware>;rt="application/octet-stream";ct=42;title="Firmware image"
+check-build-test	Run the demo	2026-12-05T11:25:33.4456709Z 
+check-build-test	Run the demo	2026-12-05T11:25:33.4457241Z === 2. GET with a block-wise download of a 6 KiB representation ===
+check-build-test	Run the demo	2026-12-05T11:25:33.4505330Z   block 0: 1024 bytes, more=true              | 64450001000000014458049d52812ab1...
+check-build-test	Run the demo	2026-12-05T11:25:33.4521400Z   block 1: 1024 bytes, more=true              | 64450002000000024458049d52812ab1...
+check-build-test	Run the demo	2026-12-05T11:25:33.4554590Z   block 2: 1024 bytes, more=true              | 64450003000000034458049d52812ab1...
+check-build-test	Run the demo	2026-12-05T11:25:33.4573318Z   block 3: 1024 bytes, more=true              | 64450004000000044458049d52812ab1...
+check-build-test	Run the demo	2026-12-05T11:25:33.4574626Z   block 4: 1024 bytes, more=true              | 64450005000000054458049d52812ab1...
+check-build-test	Run the demo	2026-12-05T11:25:33.4595097Z   block 5: 1024 bytes, more=false             | 64450006000000064458049d52812ab1...
+check-build-test	Run the demo	2026-12-05T11:25:33.4615593Z   reassembled 6144 bytes, checksum 96021, expected 96021
+check-build-test	Run the demo	2026-12-05T11:25:33.4624220Z 
+check-build-test	Run the demo	2026-12-05T11:25:33.4624557Z === 3. Block1 upload of a 1500 byte configuration ===
+check-build-test	Run the demo	2026-12-05T11:25:33.4625199Z   block 0 (512 bytes) -> 2.31 Continue    | 625f61007701d10e05
+check-build-test	Run the demo	2026-12-05T11:25:33.4625828Z   block 1 (512 bytes) -> 2.31 Continue    | 625f61017701d10e15
+check-build-test	Run the demo	2026-12-05T11:25:33.4626879Z   block 2 (476 bytes) -> 2.04 Changed     | 624461027701ff73746f7265642031353030206279746573
+check-build-test	Run the demo	2026-12-05T11:25:33.4627565Z   server stored 1500 bytes, checksum 61581
+check-build-test	Run the demo	2026-12-05T11:25:33.4627859Z 
+check-build-test	Run the demo	2026-12-05T11:25:33.4628243Z === 4. Observe: register, then two notifications ===
+check-build-test	Run the demo	2026-12-05T11:25:33.4629156Z C->S CON mid=7 GET tok=00000007 path=/sensors/temp payload=0B      | 4401000700000007605773656e736f72730474656d70
+check-build-test	Run the demo	2026-12-05T11:25:33.4630037Z S->C ACK mid=7 2.05 Content tok=00000007 path=/ payload=6B         | 6445000700000007445887cf3f2060ff32312e352043
+check-build-test	Run the demo	2026-12-05T11:25:33.4630937Z   observers for /sensors/temp: 1
+check-build-test	Run the demo	2026-12-05T11:25:33.4654808Z S->C NON mid=28673 2.05 Content tok=00000007 path=/ payload=6B     | 544570010000000744210aed05210160ff32322e352043
+check-build-test	Run the demo	2026-12-05T11:25:33.4672945Z S->C NON mid=28674 2.05 Content tok=00000007 path=/ payload=6B     | 544570020000000744b88bfe8a210260ff32332e352043
+check-build-test	Run the demo	2026-12-05T11:25:33.4673943Z 
+check-build-test	Run the demo	2026-12-05T11:25:33.4674224Z === 5. Loss and retransmission ===
+check-build-test	Run the demo	2026-12-05T11:25:33.4675150Z C->S CON mid=8 GET tok=00000008 path=/sensors/temp payload=0B      | 4401000800000008b773656e736f72730474656d70
+check-build-test	Run the demo	2026-12-05T11:25:33.4675851Z   ... first response is dropped by the network ...
+check-build-test	Run the demo	2026-12-05T11:25:33.4676304Z   tick at +100 ms  -> 0 retransmissions (still waiting)
+check-build-test	Run the demo	2026-12-05T11:25:33.4676820Z   tick at +5000 ms -> retransmit mid=8 token=00000008
+check-build-test	Run the demo	2026-12-05T11:25:33.4677398Z S->C ACK mid=8 2.05 Content tok=00000008 path=/ payload=6B         | 644500080000000844b88bfe8a80ff32332e352043
+check-build-test	Run the demo	2026-12-05T11:25:33.4678194Z   client matched the reply: 2.05 Content 23.5 C
+check-build-test	Run the demo	2026-12-05T11:25:33.4679031Z 
+check-build-test	Run the demo	2026-12-05T11:25:33.4679251Z === 6. The same exchange over CoAP over TCP (RFC 8323) ===
+check-build-test	Run the demo	2026-12-05T11:25:33.4679704Z   frame: d200010a0bb773656e736f72730474656d70
+check-build-test	Run the demo	2026-12-05T11:25:33.4680340Z   length field covers options and payload, no version, no message id
+check-build-test	Run the demo	2026-12-05T11:25:33.4680965Z   after first 9 bytes the decoder holds 9 bytes
+check-build-test	Run the demo	2026-12-05T11:25:33.4681442Z   decoded: NON mid=0 GET tok=0a0b path=/sensors/temp payload=0B
+check-build-test	Run the demo	2026-12-05T11:25:33.4681905Z   peer CSM: max-message-size=1152 block-wise=true
+check-build-test	Run the demo	2026-12-05T11:25:33.4682163Z 
+check-build-test	Run the demo	2026-12-05T11:25:33.4682369Z === 7. TCP connection lifecycle: CSM first, then keepalive (RFC 8323) ===
+check-build-test	Run the demo	2026-12-05T11:25:33.4682855Z   peer CSM: max-message-size=1152 block-wise=true
+check-build-test	Run the demo	2026-12-05T11:25:33.4683230Z   ready to carry requests: true
+check-build-test	Run the demo	2026-12-05T11:25:33.4683880Z   idle 30 s -> ping token=0001 wire=02e20001
+check-build-test	Run the demo	2026-12-05T11:25:33.4684265Z   health while the probe is out: checking
+check-build-test	Run the demo	2026-12-05T11:25:33.4684618Z   pong at +31.5 s -> health=alive
+check-build-test	Run the demo	2026-12-05T11:25:33.4684995Z   peer silent again -> ping token=0002
+check-build-test	Run the demo	2026-12-05T11:25:33.4685410Z   no pong for 10 s -> health=unresponsive, the caller aborts and closes
+check-build-test	Run the demo	2026-12-05T11:25:33.4685858Z 
+check-build-test	Run the demo	2026-12-05T11:25:33.4686048Z === 8. A message before the CSM is a protocol violation (RFC 8323 3.3) ===
+check-build-test	Run the demo	2026-12-05T11:25:33.4686538Z   rejected: first message must be a CSM, got 0.01
+check-build-test	Run the demo	2026-12-05T11:25:33.4687010Z   reply to send: NON mid=0 7.05 Abort tok= path=/ payload=29B
+check-build-test	Run the demo	2026-12-05T11:25:33.4687338Z 
+check-build-test	Run the demo	2026-12-05T11:25:33.4687601Z === 9. OSCORE: the same request, encrypted end to end (RFC 8613) ===
+check-build-test	Run the demo	2026-12-05T11:25:33.4688090Z   outer line : CON mid=23839 POST tok=00003974 path=/ payload=22B
+check-build-test	Run the demo	2026-12-05T11:25:33.4688651Z   outer wire : 44025d1f00003974920900ffae8e2d107f9f42e4cd82a219af9133734b2cb30892ce
+check-build-test	Run the demo	2026-12-05T11:25:33.4689390Z   the GET method and the path are inside the ciphertext; the token and the class U options stay visible
+check-build-test	Run the demo	2026-12-05T11:25:33.4690005Z   server read: CON mid=23839 GET tok=00003974 path=/sensors/temp payload=0B
+check-build-test	Run the demo	2026-12-05T11:25:33.4690316Z 
+check-build-test	Run the demo	2026-12-05T11:25:33.4690570Z === 10. A cached representation revalidates instead of re-sending (RFC 7252 5.6) ===
+check-build-test	Run the demo	2026-12-05T11:25:33.4691269Z C->S CON mid=9 GET tok=00000009 path=/sensors/temp payload=0B      | 4401000900000009b773656e736f72730474656d70
+check-build-test	Run the demo	2026-12-05T11:25:33.4691936Z S->C ACK mid=9 2.05 Content tok=00000009 path=/ payload=6B         | 644500090000000944b88bfe8a80ff32332e352043
+check-build-test	Run the demo	2026-12-05T11:25:33.4692523Z   stored=true entries=1 etag=b88bfe8a
+check-build-test	Run the demo	2026-12-05T11:25:33.4692905Z   at +61 s the entry is stale: age=61 s, max-age=60 s
+check-build-test	Run the demo	2026-12-05T11:25:33.4693680Z C->S CON mid=10 GET tok=0000000a path=/sensors/temp payload=0B     | 4401000a0000000a44b88bfe8a7773656e736f72730474656d70
+check-build-test	Run the demo	2026-12-05T11:25:33.4694812Z S->C ACK mid=10 2.03 Valid tok=0000000a path=/ payload=0B          | 6443000a0000000a44b88bfe8a
+check-build-test	Run the demo	2026-12-05T11:25:33.4695539Z   payload returned: 0 bytes; revalidated=true
+check-build-test	Run the demo	2026-12-05T11:25:33.4695880Z 
+check-build-test	Run the demo	2026-12-05T11:25:33.4696272Z === 11. Observe a 6 KiB representation: one block per notification (RFC 7959 3.4) ===
+check-build-test	Run the demo	2026-12-05T11:25:33.4697193Z C->S CON mid=0 GET tok=00000000 path=/firmware payload=0B          | 440100000000000060586669726d77617265
+check-build-test	Run the demo	2026-12-05T11:25:33.4697968Z S->C ACK mid=0 2.05 Content tok=00000000 path=/ payload=1024B      | 64450000000000004458049d5220612a... (1046 B)
+check-build-test	Run the demo	2026-12-05T11:25:33.4698595Z   the registration already answers with one block: 1024 bytes, observe=0
+check-build-test	Run the demo	2026-12-05T11:25:33.4699201Z S->C NON mid=30721 2.05 Content tok=00000000 path=/ payload=1024B  | 54457801000000004458049d52210161... (1047 B)
+check-build-test	Run the demo	2026-12-05T11:25:33.4699792Z   notification = block 0/1/1024, size2=6144
+check-build-test	Run the demo	2026-12-05T11:25:33.4700171Z   block 1 via token 00000001: 1024 bytes, more=true
+check-build-test	Run the demo	2026-12-05T11:25:33.4700578Z   block 2 via token 00000002: 1024 bytes, more=true
+check-build-test	Run the demo	2026-12-05T11:25:33.4704228Z   block 3 via token 00000003: 1024 bytes, more=true
+check-build-test	Run the demo	2026-12-05T11:25:33.4714090Z   block 4 via token 00000004: 1024 bytes, more=true
+check-build-test	Run the demo	2026-12-05T11:25:33.4719582Z   block 5 via token 00000005: 1024 bytes, more=false
+check-build-test	Run the demo	2026-12-05T11:25:33.4721240Z   reassembled 6144 bytes under one ETag, checksum 96021
+check-build-test	Run the demo	2026-12-05T11:25:33.4721798Z 
+check-build-test	Run the demo	2026-12-05T11:25:33.4722523Z done: 3 exchange(s) still open - the observe subscription by design, everything else was retired by its response
+check-build-test	Build the socket demo	﻿2026-12-05T11:25:33.4788794Z ##[group]Run moon build --target native cmd/udp-demo
+check-build-test	Build the socket demo	2026-12-05T11:25:33.4789301Z ^[[36;1mmoon build --target native cmd/udp-demo^[[0m
+check-build-test	Build the socket demo	2026-12-05T11:25:33.4810589Z shell: /usr/bin/bash -e {0}
+check-build-test	Build the socket demo	2026-12-05T11:25:33.4810988Z ##[endgroup]
+check-build-test	Build the socket demo	2026-12-05T11:25:36.2337596Z /home/runner/work/CoAP/CoAP/.mooncakes/moonbitlang/async/src/internal/event_loop/thread_pool.c: In function ‘cancellation_signal_handler’:
+check-build-test	Build the socket demo	2026-12-05T11:25:36.2339483Z /home/runner/work/CoAP/CoAP/.mooncakes/moonbitlang/async/src/internal/event_loop/thread_pool.c:470:5: warning: ignoring return value of ‘write’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+check-build-test	Build the socket demo	2026-12-05T11:25:36.2340730Z   470 |     write(pool.notify_send, &data, sizeof(data));
+check-build-test	Build the socket demo	2026-12-05T11:25:36.2341234Z       |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+check-build-test	Build the socket demo	2026-12-05T11:25:36.2342042Z Finished. moon: ran 80 tasks, now up to date
+check-build-test	Build the socket demo	2026-12-05T11:25:36.2342605Z Artifacts:
+check-build-test	Build the socket demo	2026-12-05T11:25:36.2343266Z   cxh520-1/coap/cmd/udp-demo  native  /home/runner/work/CoAP/CoAP/_build/native/debug/build/cmd/udp-demo/udp-demo.exe
+check-build-test	Run the socket demo	﻿2026-12-05T11:25:36.2404104Z ##[group]Run moon run --target native cmd/udp-demo | tee "$RUNNER_TEMP/udp-demo.txt"
+check-build-test	Run the socket demo	2026-12-05T11:25:36.2405216Z ^[[36;1mmoon run --target native cmd/udp-demo | tee "$RUNNER_TEMP/udp-demo.txt"^[[0m
+check-build-test	Run the socket demo	2026-12-05T11:25:36.2406084Z ^[[36;1m# The bound port is the only thing that differs between runs, and the^[[0m
+check-build-test	Run the socket demo	2026-12-05T11:25:36.2406948Z ^[[36;1m# committed transcript normalises it, so normalise the live output the^[[0m
+check-build-test	Run the socket demo	2026-12-05T11:25:36.2407831Z ^[[36;1m# same way before comparing. Everything else must match byte for byte.^[[0m
+check-build-test	Run the socket demo	2026-12-05T11:25:36.2408646Z ^[[36;1msed -E 's/127\.0\.0\.1:[0-9]+/127.0.0.1:<port>/g' "$RUNNER_TEMP/udp-demo.txt" > "$RUNNER_TEMP/udp-demo.norm"^[[0m
+check-build-test	Run the socket demo	2026-12-05T11:25:36.2409319Z ^[[36;1mif ! diff -u docs/demo-udp.txt "$RUNNER_TEMP/udp-demo.norm"; then^[[0m
+check-build-test	Run the socket demo	2026-12-05T11:25:36.2409901Z ^[[36;1m  echo "docs/demo-udp.txt no longer matches the demo output"^[[0m
+check-build-test	Run the socket demo	2026-12-05T11:25:36.2410321Z ^[[36;1m  exit 1^[[0m
+check-build-test	Run the socket demo	2026-12-05T11:25:36.2410624Z ^[[36;1mfi^[[0m
+check-build-test	Run the socket demo	2026-12-05T11:25:36.2433096Z shell: /usr/bin/bash -e {0}
+check-build-test	Run the socket demo	2026-12-05T11:25:36.2433915Z ##[endgroup]
+check-build-test	Run the socket demo	2026-12-05T11:25:38.4279050Z server binds 127.0.0.1:46025, client sends to 127.0.0.1:46025
+check-build-test	Run the socket demo	2026-12-05T11:25:38.4279751Z 
+check-build-test	Run the socket demo	2026-12-05T11:25:38.4279941Z === 1. GET /sensors/temp over UDP ===
+check-build-test	Run the socket demo	2026-12-05T11:25:38.4280531Z --> CON mid=0 GET tok=00000000 path=/sensors/temp payload=0B      | 4401000000000000b773656e736f72730474656d70
+check-build-test	Run the socket demo	2026-12-05T11:25:38.4281369Z <-- ACK mid=0 2.05 Content tok=00000000 path=/ payload=6B         | 6445000000000000445887cf3f80ff32312e352043
+check-build-test	Run the socket demo	2026-12-05T11:25:38.4281894Z     2.05 21.5 C
+check-build-test	Run the socket demo	2026-12-05T11:25:38.4282102Z 
+check-build-test	Run the socket demo	2026-12-05T11:25:38.4282246Z === 2. GET /firmware, 6144 bytes in 256-byte blocks ===
+check-build-test	Run the socket demo	2026-12-05T11:25:38.4282732Z     reassembled 6144 bytes, identical to the server copy: true
+check-build-test	Run the socket demo	2026-12-05T11:25:38.4283249Z     first 16 bytes  30313233343536373839616263646566
+check-build-test	Run the socket demo	2026-12-05T11:25:38.4284004Z     last 16 bytes   30313233343536373839616263646566
+check-build-test	Run the socket demo	2026-12-05T11:25:38.4284219Z 
+check-build-test	Run the socket demo	2026-12-05T11:25:38.4284376Z === what the socket saw ===
+check-build-test	Run the socket demo	2026-12-05T11:25:38.4284703Z     datagrams received  25
+check-build-test	Run the socket demo	2026-12-05T11:25:38.4285060Z     datagrams answered  25
+check-build-test	Install the reference implementation	﻿2026-12-05T11:25:38.4401877Z ##[group]Run # aiocoap is the peer in the interoperability step; it is the only
+check-build-test	Install the reference implementation	2026-12-05T11:25:38.4402535Z ^[[36;1m# aiocoap is the peer in the interoperability step; it is the only^[[0m
+check-build-test	Install the reference implementation	2026-12-05T11:25:38.4403108Z ^[[36;1m# dependency of this repository that is not built from source here.^[[0m
+check-build-test	Install the reference implementation	2026-12-05T11:25:38.4403748Z ^[[36;1mpython3 -m pip install --quiet aiocoap^[[0m
+check-build-test	Install the reference implementation	2026-12-05T11:25:38.4404208Z ^[[36;1mpython3 -c "import aiocoap; print('aiocoap', aiocoap.__file__)"^[[0m
+check-build-test	Install the reference implementation	2026-12-05T11:25:38.4425375Z shell: /usr/bin/bash -e {0}
+check-build-test	Install the reference implementation	2026-12-05T11:25:38.4425832Z ##[endgroup]
+check-build-test	Install the reference implementation	2026-12-05T11:25:40.3312603Z aiocoap /home/runner/.local/lib/python3.14/site-packages/aiocoap/__init__.py
+check-build-test	Build the interop program	﻿2026-12-05T11:25:40.3490436Z ##[group]Run moon build --target native cmd/tcp-interop
+check-build-test	Build the interop program	2026-12-05T11:25:40.3490951Z ^[[36;1mmoon build --target native cmd/tcp-interop^[[0m
+check-build-test	Build the interop program	2026-12-05T11:25:40.3511982Z shell: /usr/bin/bash -e {0}
+check-build-test	Build the interop program	2026-12-05T11:25:40.3512383Z ##[endgroup]
+check-build-test	Build the interop program	2026-12-05T11:25:42.0180212Z /home/runner/work/CoAP/CoAP/.mooncakes/moonbitlang/async/src/internal/event_loop/thread_pool.c: In function ‘cancellation_signal_handler’:
+check-build-test	Build the interop program	2026-12-05T11:25:42.0181854Z /home/runner/work/CoAP/CoAP/.mooncakes/moonbitlang/async/src/internal/event_loop/thread_pool.c:470:5: warning: ignoring return value of ‘write’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+check-build-test	Build the interop program	2026-12-05T11:25:42.0183101Z   470 |     write(pool.notify_send, &data, sizeof(data));
+check-build-test	Build the interop program	2026-12-05T11:25:42.0184191Z       |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+check-build-test	Build the interop program	2026-12-05T11:25:42.0184955Z Artifacts:
+check-build-test	Build the interop program	2026-12-05T11:25:42.0185949Z   cxh520-1/coap/cmd/tcp-interop  native  /home/runner/work/CoAP/CoAP/_build/native/debug/build/cmd/tcp-interop/tcp-interop.exe
+check-build-test	Build the interop program	2026-12-05T11:25:42.0187389Z Finished. moon: ran 53 tasks, now up to date
+check-build-test	Interop, direction A - MoonBit client against an aiocoap server	﻿2026-12-05T11:25:42.0237254Z ##[group]Run # The peer answers, so a shared misunderstanding of RFC 8323 cannot
+check-build-test	Interop, direction A - MoonBit client against an aiocoap server	2026-12-05T11:25:42.0237913Z ^[[36;1m# The peer answers, so a shared misunderstanding of RFC 8323 cannot^[[0m
+check-build-test	Interop, direction A - MoonBit client against an aiocoap server	2026-12-05T11:25:42.0238444Z ^[[36;1m# make this pass: aiocoap decodes our frames or it does not.^[[0m
+check-build-test	Interop, direction A - MoonBit client against an aiocoap server	2026-12-05T11:25:42.0239029Z ^[[36;1mpython3 tools/interop/aiocoap_server.py 56842 hello "hello from aiocoap" &^[[0m
+check-build-test	Interop, direction A - MoonBit client against an aiocoap server	2026-12-05T11:25:42.0239492Z ^[[36;1mPEER=$!^[[0m
+check-build-test	Interop, direction A - MoonBit client against an aiocoap server	2026-12-05T11:25:42.0239793Z ^[[36;1msleep 2^[[0m
+check-build-test	Interop, direction A - MoonBit client against an aiocoap server	2026-12-05T11:25:42.0240184Z ^[[36;1mmoon run --target native cmd/tcp-interop -- client 127.0.0.1:56842^[[0m
+check-build-test	Interop, direction A - MoonBit client against an aiocoap server	2026-12-05T11:25:42.0240628Z ^[[36;1mkill "$PEER" 2>/dev/null || true^[[0m
+check-build-test	Interop, direction A - MoonBit client against an aiocoap server	2026-12-05T11:25:42.0241046Z ^[[36;1mwait "$PEER" 2>/dev/null || true^[[0m
+check-build-test	Interop, direction A - MoonBit client against an aiocoap server	2026-12-05T11:25:42.0261950Z shell: /usr/bin/bash -e {0}
+check-build-test	Interop, direction A - MoonBit client against an aiocoap server	2026-12-05T11:25:42.0262332Z ##[endgroup]
+check-build-test	Interop, direction A - MoonBit client against an aiocoap server	2026-12-05T11:25:42.0979461Z aiocoap: listening on coap+tcp://127.0.0.1:56842
+check-build-test	Interop, direction A - MoonBit client against an aiocoap server	2026-12-05T11:25:45.3918675Z aiocoap: GET ()
+check-build-test	Interop, direction A - MoonBit client against an aiocoap server	2026-12-05T11:25:45.3920776Z aiocoap: POST () 17 bytes
+check-build-test	Interop, direction A - MoonBit client against an aiocoap server	2026-12-05T11:25:45.3924995Z moonbit: GET -> 2.05 "hello from aiocoap"
+check-build-test	Interop, direction A - MoonBit client against an aiocoap server	2026-12-05T11:25:45.3926836Z moonbit: POST -> 2.04 "ping from moonbit"
+check-build-test	Interop, direction B - aiocoap client against a MoonBit server	﻿2026-12-05T11:25:45.3986692Z ##[group]Run # The peer's client is the judge here, and its transcript is printed
+check-build-test	Interop, direction B - aiocoap client against a MoonBit server	2026-12-05T11:25:45.3987410Z ^[[36;1m# The peer's client is the judge here, and its transcript is printed^[[0m
+check-build-test	Interop, direction B - aiocoap client against a MoonBit server	2026-12-05T11:25:45.3988139Z ^[[36;1m# rather than asserted, so a failure shows what aiocoap saw.^[[0m
+check-build-test	Interop, direction B - aiocoap client against a MoonBit server	2026-12-05T11:25:45.3988702Z ^[[36;1mmoon run --target native cmd/tcp-interop -- server 127.0.0.1:56841 &^[[0m
+check-build-test	Interop, direction B - aiocoap client against a MoonBit server	2026-12-05T11:25:45.3989127Z ^[[36;1mSERVER=$!^[[0m
+check-build-test	Interop, direction B - aiocoap client against a MoonBit server	2026-12-05T11:25:45.3989500Z ^[[36;1msleep 2^[[0m
+check-build-test	Interop, direction B - aiocoap client against a MoonBit server	2026-12-05T11:25:45.3990276Z ^[[36;1mpython3 tools/interop/aiocoap_client.py coap+tcp://127.0.0.1:56841/hello | tee "$RUNNER_TEMP/interop.txt"^[[0m
+check-build-test	Interop, direction B - aiocoap client against a MoonBit server	2026-12-05T11:25:45.3991712Z ^[[36;1mgrep -q "GET -> 2.05" "$RUNNER_TEMP/interop.txt"^[[0m
+check-build-test	Interop, direction B - aiocoap client against a MoonBit server	2026-12-05T11:25:45.3992586Z ^[[36;1mgrep -q "hello from moonbit" "$RUNNER_TEMP/interop.txt"^[[0m
+check-build-test	Interop, direction B - aiocoap client against a MoonBit server	2026-12-05T11:25:45.3993041Z ^[[36;1mwait "$SERVER"^[[0m
+check-build-test	Interop, direction B - aiocoap client against a MoonBit server	2026-12-05T11:25:45.4017379Z shell: /usr/bin/bash -e {0}
+check-build-test	Interop, direction B - aiocoap client against a MoonBit server	2026-12-05T11:25:45.4017819Z ##[endgroup]
+check-build-test	Interop, direction B - aiocoap client against a MoonBit server	2026-12-05T11:25:47.6767843Z aiocoap: GET -> 2.05 Content b'hello from moonbit'
+check-build-test	Interop, direction B - aiocoap client against a MoonBit server	2026-12-05T11:25:47.6771638Z aiocoap: POST -> 4.05 Method Not Allowed b'method not allowed on /hello'
+check-build-test	Interop, direction B - aiocoap client against a MoonBit server	2026-12-05T11:25:50.6795084Z moonbit: listening on 127.0.0.1:56841
+check-build-test	Interop, direction B - aiocoap client against a MoonBit server	2026-12-05T11:25:50.6797839Z moonbit: served 2 requests with 2 responses
+check-build-test	Post Run actions/checkout@v4	﻿2026-12-05T11:25:50.6926845Z Post job cleanup.
+check-build-test	Post Run actions/checkout@v4	2026-12-05T11:25:50.7810827Z [command]/usr/bin/git version
+check-build-test	Post Run actions/checkout@v4	2026-12-05T11:25:50.7859347Z git version 2.56.1
+check-build-test	Post Run actions/checkout@v4	2026-12-05T11:25:50.7901797Z Temporarily overriding HOME='/home/runner/work/_temp/a9951ca2-82b1-4790-a44e-4dcc71192a80' before making global git config changes
+check-build-test	Post Run actions/checkout@v4	2026-12-05T11:25:50.7903016Z Adding repository directory to the temporary git global config as a safe directory
+check-build-test	Post Run actions/checkout@v4	2026-12-05T11:25:50.7908993Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/CoAP/CoAP
+check-build-test	Post Run actions/checkout@v4	2026-12-05T11:25:50.7952856Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+check-build-test	Post Run actions/checkout@v4	2026-12-05T11:25:50.7987923Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+check-build-test	Post Run actions/checkout@v4	2026-12-05T11:25:50.8266611Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+check-build-test	Post Run actions/checkout@v4	2026-12-05T11:25:50.8290687Z http.https://github.com/.extraheader
+check-build-test	Post Run actions/checkout@v4	2026-12-05T11:25:50.8301779Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+check-build-test	Post Run actions/checkout@v4	2026-12-05T11:25:50.8352816Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+check-build-test	Post Run actions/checkout@v4	2026-12-05T11:25:50.8617398Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+check-build-test	Post Run actions/checkout@v4	2026-12-05T11:25:50.8665222Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+check-build-test	Complete job	﻿2026-12-05T11:25:50.9058628Z Cleaning up orphan processes
+check-build-test	Complete job	2026-12-05T11:25:50.9582797Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

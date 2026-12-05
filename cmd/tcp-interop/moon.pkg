@@ -3,6 +3,7 @@ import {
   "moonbitlang/core/env",
   "cxh520-1/coap/packages/tcp",
   "cxh520-1/coap/packages/server",
+  "cxh520-1/coap/packages/wire",
 }
 
 pkgtype(kind: "executable")

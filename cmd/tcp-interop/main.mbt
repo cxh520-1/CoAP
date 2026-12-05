@@ -15,10 +15,21 @@
 
 ///|
 /// A resource whose body identifies which implementation produced it.
+///
+/// POST is accepted as well as GET: a peer that sends one should get `2.04`
+/// with its own payload back, and a resource that silently only allows GET
+/// would answer `4.05` instead — a correct refusal, but not what the
+/// interoperability test is trying to show.
 fn hello_resource() -> @server.Resource {
-  @server.Resource::new("/hello", fn(_request) {
-    @server.Response::text("hello from moonbit")
-  })
+  @server.Resource::new("/hello", fn(request) {
+    if request.code().bits() == @wire.Code::post().bits() {
+      @server.Response::new(@wire.Code::changed()).with_payload(
+        request.payload(),
+      )
+    } else {
+      @server.Response::text("hello from moonbit")
+    }
+  }).with_methods(@server.METHOD_GET | @server.METHOD_POST)
 }
 
 ///|
