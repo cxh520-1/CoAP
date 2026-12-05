@@ -91,11 +91,15 @@ grep -q "hello from moonbit" "$OUT/dtls-client.txt" || {
 
 echo
 echo "-- Direction D: MoonBit client over DTLS, coap-server"
+# `coap-server -p N` listens on N for UDP and on N+1 for DTLS: the first run of
+# this direction sent a DTLS ClientHello to the plain port and libcoap answered
+# with `discard malformed PDU`, which is exactly right for a server that was
+# asked to read a CoAP datagram and got a handshake instead.
 coap-server -A 127.0.0.1 -p 56864 -u "$IDENTITY" -k "$PSK" \
   >"$OUT/dtls-peer.txt" 2>&1 &
 PEER=$!
 sleep 1
-moon run --target native cmd/udp-interop -- dtls-client 127.0.0.1:56864 /time "$PSK" \
+moon run --target native cmd/udp-interop -- dtls-client 127.0.0.1:56865 /time "$PSK" \
   >"$OUT/dtls-ours.txt" 2>&1 || true
 cat "$OUT/dtls-ours.txt"
 kill "$PEER" 2>/dev/null || true

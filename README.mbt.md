@@ -185,6 +185,12 @@ S->C ACK mid=10 2.03 Valid tok=0000000a path=/ payload=0B          | 6443000a000
 
 `cmd/tcp-interop` 是换另一条通路、再换一个实现：一个进程做客户端去连 aiocoap，另一个进程做服务端等 aiocoap 来连，两边都发 GET 与 POST。方向 A 里 aiocoap 是裁判（它解不出我们的帧就会拒绝），方向 B 里 aiocoap 的客户端是裁判（它拿不到 2.05 就会报错）。完整记录见 [`docs/interop.txt`](docs/interop.txt)，CI 在每次推送时重跑并断言 `GET -> 2.05` 与 `POST -> 2.04`。
 
+`cmd/secure-interop` 换掉的是记录层：它不做 CoAP，只把 TLS 与 DTLS 当成一条字节管道——握手，发一行文本，把对端回来的东西打印出来。对端是 OpenSSL 3.5.5。TLS 方向 A 里 `s_server -rev` 会把收到的一行倒着写回来，所以客户端打印的 `tneilc tibnoom morf olleh` 正好证明 OpenSSL 解开的字节与我们发出的完全一致；方向 B 里 `s_client` 当裁判，它打印的 `hello from moonbit server` 来自我们的 TLS 服务端。两个方向都协商到 `PSK-AES128-CCM8`。DTLS 只有方向 B：`s_server -dtls1_2` 在 OpenSSL 3.5 上会在客户端连上之前就从 accept 循环返回（日志里是 ACCEPT 紧接 DONE，0 次握手），而且它明确拒绝 `-rev`；DTLS 的另一个方向由 libcoap 的 `coap-server` 承担，它的 DTLS 就是 OpenSSL。记录见 [`docs/interop-secure.txt`](docs/interop-secure.txt)。
+
+`cmd/udp-interop` 换掉的是上层：CoAP 还是那套 `Server::handle_wire`，对端换成 libcoap 4.3.4。CI 现场用 OpenSSL 后端编译它，而不是装发行版包——发行版常常链 GnuTLS，PSK 的优先级字符串与可用套件是另一个问题，混在一起会让失败原因说不清。四个方向各跑一遍：`coap-client` 取我们明文的 `/hello`，我们的客户端取它 `/time`，再把这两趟换成 `coaps://`。
+
+有一处细节只在真实对端上暴露，值得写下来：`TLS_PSK_WITH_AES_128_CCM_8` 的 tag 只有 8 字节，OpenSSL 的默认安全等级（2）把它算作 64 位强度，直接从候选表里剔除，于是第一次运行得到的是 `no shared cipher`。脚本因此在两端显式要求 `@SECLEVEL=0`；libcoap 4.3.4 没有能指定套件的命令行开关（它的 `-c` 是 certfile），PSK 跑用的是 `PSK:!NULL`，安全等级改由 `OPENSSL_CONF` 指向的配置文件降低。这是测试配置的说明，不是本库对安全等级的主张：要装到真实设备上，应当换成带 16 字节 tag 的套件，而那不在本库范围内（见「明确不做」）。
+
 `cmd/udp-demo` 是同一套协议换一条通路：服务端真的 `bind` 在 127.0.0.1 的临时端口上，客户端真的向它发包，一个 GET 加一次 24 块的 6 KiB 下载，末尾打印 socket 层面收到的数据报数与应答数。它证明的是「字节确实出去了」，`cmd/demo` 证明的是「字节是对的」，两者不重叠。CI 会把它这趟输出与 [`docs/demo-udp.txt`](docs/demo-udp.txt) 逐字节比对（只有临时端口被归一成 `<port>`），输出一变就红——所以那不是一个「看起来像」的样例，而是这次运行留下的证据。
 
 ## 在真实 socket 上使用
