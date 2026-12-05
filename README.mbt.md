@@ -186,7 +186,9 @@ async fn main {
   let listener = @udp.ServerEndpoint::bind(server, "0.0.0.0:5683")
   let client = @udp.ClientEndpoint::connect("127.0.0.1:5683")
   @async.with_task_group() <| group => {
-    group.spawn(() => listener.run())
+    // `idle_ms` only exists so this example terminates on its own; a real
+    // server leaves it out and keeps serving until its task is cancelled.
+    group.spawn(() => listener.run(idle_ms=500))
     let reply = client.get("/sensors/temp").unwrap()
     println(reply.code().to_dotted())          // 2.05
     println(@utf8.decode(reply.payload()))     // 21.5 C
@@ -274,7 +276,7 @@ moon test --target native    # needs a C toolchain; opens real sockets
 - **多上下文路由**：一个 `SecurityContext` 对应一对端点。`kid context` 的字段在编解码里已支持，但本库不维护「多个 context 按 kid 选择」的注册表，调用方需要自己按 kid 分派。
 - **转发代理**：不做 CoAP-to-CoAP 代理（RFC 8613 §10）。本库只处理端点侧。
 - **TCP 与 TLS 的 socket 适配**：`packages/udp` 只覆盖 UDP。RFC 8323 的帧与信令已在 `stream` 包里完成并有测试，但没有配套的 TCP 适配器；DTLS 与 TLS 仍按上面第一条留给传输层。
-- **跨实现互通测试**：未与 aiocoap、libcoap 等实现做过在线握手。现有证据是 RFC 附录字节、300 例生成式往返与 demo 打印的线上字节，不是「与某实现互通成功」。
+- **跨实现互通测试**：未与 aiocoap、libcoap 等实现做过在线握手。现有证据是 RFC 附录字节、300 例生成式往返、`cmd/demo` 的字节轨迹，以及 `packages/udp` 在回环接口上的三次真实收发——这些都是「自己跟自己对」，不是「与某实现互通成功」。
 
 ## 路线图
 
