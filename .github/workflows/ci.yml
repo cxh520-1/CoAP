@@ -78,4 +78,13 @@ jobs:
         run: moon build --target native cmd/udp-demo
 
       - name: Run the socket demo
-        run: moon run --target native cmd/udp-demo
+        run: |
+          moon run --target native cmd/udp-demo | tee "$RUNNER_TEMP/udp-demo.txt"
+          # The bound port is the only thing that differs between runs, and the
+          # committed transcript normalises it, so normalise the live output the
+          # same way before comparing. Everything else must match byte for byte.
+          sed -E 's/127\.0\.0\.1:[0-9]+/127.0.0.1:<port>/g' "$RUNNER_TEMP/udp-demo.txt" > "$RUNNER_TEMP/udp-demo.norm"
+          if ! diff -u docs/demo-udp.txt "$RUNNER_TEMP/udp-demo.norm"; then
+            echo "docs/demo-udp.txt no longer matches the demo output"
+            exit 1
+          fi

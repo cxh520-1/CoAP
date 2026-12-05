@@ -1,0 +1,15 @@
+server binds 127.0.0.1:<port>, client sends to 127.0.0.1:<port>
+
+=== 1. GET /sensors/temp over UDP ===
+--> CON mid=0 GET tok=00000000 path=/sensors/temp payload=0B      | 4401000000000000b773656e736f72730474656d70
+<-- ACK mid=0 2.05 Content tok=00000000 path=/ payload=6B         | 6445000000000000445887cf3f80ff32312e352043
+    2.05 21.5 C
+
+=== 2. GET /firmware, 6144 bytes in 256-byte blocks ===
+    reassembled 6144 bytes, identical to the server copy: true
+    first 16 bytes  30313233343536373839616263646566
+    last 16 bytes   30313233343536373839616263646566
+
+=== what the socket saw ===
+    datagrams received  25
+    datagrams answered  25
