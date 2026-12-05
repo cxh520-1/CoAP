@@ -99,7 +99,7 @@ jobs:
       - name: Build the interop program
         run: moon build --target native cmd/tcp-interop
 
-      - name: Interop, direction A: MoonBit client against an aiocoap server
+      - name: Interop, direction A - MoonBit client against an aiocoap server
         run: |
           # The peer answers, so a shared misunderstanding of RFC 8323 cannot
           # make this pass: aiocoap decodes our frames or it does not.
@@ -110,7 +110,7 @@ jobs:
           kill "$PEER" 2>/dev/null || true
           wait "$PEER" 2>/dev/null || true
 
-      - name: Interop, direction B: aiocoap client against a MoonBit server
+      - name: Interop, direction B - aiocoap client against a MoonBit server
         run: |
           # The peer's client is the judge here, and its transcript is printed
           # rather than asserted, so a failure shows what aiocoap saw.
