@@ -55,7 +55,9 @@ async fn main {
   let client = @udp.ClientEndpoint::connect(listener.local_addr())
   defer listener.close()
   defer client.close()
-  println("server \{listener.local_addr()}   client \{client.remote()}")
+  println(
+    "server binds \{listener.local_addr()}, client sends to \{client.remote()}",
+  )
   @async.with_task_group() <| group => {
     let _serving = group.spawn(() => listener.run(idle_ms=800))
     banner("1. GET /sensors/temp over UDP")
