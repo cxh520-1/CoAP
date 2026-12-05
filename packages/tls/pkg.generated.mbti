@@ -1,0 +1,113 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cxh520-1/coap/packages/tls"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub const EXT_EXTENDED_MASTER_SECRET : Int32 = 0x0017
+
+pub const EXT_RENEGOTIATION_INFO : Int32 = 0xFF01
+
+pub const FIXED_IV_LEN : Int32 = 4
+
+pub const HS_CLIENT_HELLO : Int32 = 1
+
+pub const HS_CLIENT_KEY_EXCHANGE : Int32 = 16
+
+pub const HS_FINISHED : Int32 = 20
+
+pub const HS_HELLO_VERIFY_REQUEST : Int32 = 3
+
+pub const HS_NEW_SESSION_TICKET : Int32 = 4
+
+pub const HS_SERVER_HELLO : Int32 = 2
+
+pub const HS_SERVER_HELLO_DONE : Int32 = 14
+
+pub const HS_SERVER_KEY_EXCHANGE : Int32 = 12
+
+pub const KEY_BLOCK_LEN : Int32 = 40
+
+pub const KEY_LEN : Int32 = 16
+
+pub const RECORD_ALERT : Int32 = 21
+
+pub const RECORD_APPLICATION : Int32 = 23
+
+pub const RECORD_CHANGE_CIPHER_SPEC : Int32 = 20
+
+pub const RECORD_HANDSHAKE : Int32 = 22
+
+pub const SUITE_PSK_AES_128_CCM_8 : Int32 = 0xC0A8
+
+pub const TAG_LEN : Int32 = 8
+
+pub const VERSION_DTLS_1_0 : Int32 = 0xFEFF
+
+pub const VERSION_DTLS_1_2 : Int32 = 0xFEFD
+
+pub const VERSION_TLS_1_2 : Int32 = 0x0303
+
+pub fn extended_master_secret(Bytes, Bytes) -> Bytes
+
+pub fn key_block(Bytes, Bytes, Bytes) -> Bytes
+
+pub fn master_secret(Bytes, Bytes, Bytes) -> Bytes
+
+pub fn p_hash(Bytes, Bytes, Int32) -> Bytes
+
+pub fn premaster_secret(Bytes) -> Bytes
+
+pub fn prf(Bytes, String, Bytes, Int32) -> Bytes
+
+// Errors
+
+// Types and methods
+type DtlsAssociation
+pub fn DtlsAssociation::app_data(Self) -> Bytes
+pub fn DtlsAssociation::app_messages(Self) -> Array[Bytes]
+pub fn DtlsAssociation::client(Bytes, Bytes, Bytes, String) -> Self
+pub fn DtlsAssociation::close(Self) -> Unit
+pub fn DtlsAssociation::error(Self) -> String
+pub fn DtlsAssociation::feed(Self, Bytes, Int32) -> Unit
+pub fn DtlsAssociation::is_established(Self) -> Bool
+pub fn DtlsAssociation::next_timeout(Self, Int32) -> Int32?
+pub fn DtlsAssociation::poll(Self) -> Bytes
+pub fn DtlsAssociation::send_app(Self, Bytes) -> Bool
+pub fn DtlsAssociation::server(Bytes, Bytes, Bytes, String, Bytes) -> Self
+pub fn DtlsAssociation::start(Self, Int32) -> Unit
+pub fn DtlsAssociation::state(Self) -> TlsState
+pub fn DtlsAssociation::tick(Self, Int32) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TlsRole {
+  TlsClient
+  TlsServer
+}
+
+type TlsSession
+pub fn TlsSession::app_data(Self) -> Bytes
+pub fn TlsSession::client(Bytes, Bytes, Bytes) -> Self
+pub fn TlsSession::close(Self) -> Unit
+pub fn TlsSession::error(Self) -> String
+pub fn TlsSession::feed(Self, Bytes) -> Unit
+pub fn TlsSession::is_established(Self) -> Bool
+pub fn TlsSession::poll(Self) -> Bytes
+pub fn TlsSession::send_app(Self, Bytes) -> Bool
+pub fn TlsSession::server(Bytes, Bytes, Bytes) -> Self
+pub fn TlsSession::start(Self) -> Unit
+pub fn TlsSession::state(Self) -> TlsState
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TlsState {
+  Handshaking
+  Established
+  Closed
+  Failed
+}
+
+// Type aliases
+
+// Traits

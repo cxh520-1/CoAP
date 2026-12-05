@@ -5,6 +5,9 @@ import {
   "cxh520-1/coap/packages/blockwise",
   "cxh520-1/coap/packages/client",
   "cxh520-1/coap/packages/server",
+  "cxh520-1/coap/packages/tls",
+  "cxh520-1/coap/packages/crypto",
+  "moonbitlang/core/encoding/utf8",
 }
 
 import {

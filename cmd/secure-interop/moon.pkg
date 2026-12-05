@@ -1,0 +1,12 @@
+import {
+  "moonbitlang/async",
+  "moonbitlang/async/socket",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "cxh520-1/coap/packages/tls",
+  "cxh520-1/coap/packages/crypto",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "native"

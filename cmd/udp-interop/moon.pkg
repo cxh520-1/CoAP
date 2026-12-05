@@ -1,0 +1,12 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "cxh520-1/coap/packages/udp",
+  "cxh520-1/coap/packages/crypto",
+  "cxh520-1/coap/packages/server",
+  "cxh520-1/coap/packages/wire",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "native"

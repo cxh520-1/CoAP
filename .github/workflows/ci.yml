@@ -122,3 +122,36 @@ jobs:
           grep -q "POST -> 2.04" "$RUNNER_TEMP/interop.txt"
           grep -q "hello from moonbit" "$RUNNER_TEMP/interop.txt"
           wait "$SERVER"
+
+      - name: Build the secure interop programs
+        run: |
+          moon build --target native cmd/secure-interop
+          moon build --target native cmd/udp-interop
+
+      - name: Interop with OpenSSL over TLS
+        run: bash tools/interop/openssl_tls.sh
+
+      - name: Interop with OpenSSL over DTLS
+        run: bash tools/interop/openssl_dtls.sh
+
+      - name: Build libcoap with OpenSSL and DTLS support
+        run: |
+          # libcoap is the peer for the datagram side.  It is built from source
+          # rather than taken from apt so the DTLS backend is known: the
+          # distribution package may be linked against GnuTLS, whose priority
+          # strings and PSK suites are a different question than the one here.
+          sudo apt-get update
+          sudo apt-get install -y build-essential autoconf automake libtool \
+            pkg-config libssl-dev
+          git clone --depth 1 --branch v4.3.4 https://github.com/obgm/libcoap.git \
+            "$RUNNER_TEMP/libcoap"
+          cd "$RUNNER_TEMP/libcoap"
+          ./autogen.sh
+          ./configure --disable-documentation --enable-dtls --with-openssl
+          make -j"$(nproc)"
+          sudo make install
+          sudo ldconfig
+          coap-client -h 2>&1 | head -2
+
+      - name: Interop with libcoap over UDP and DTLS
+        run: bash tools/interop/libcoap.sh

@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# CoAP's TLS profile (TLS 1.2, TLS_PSK_WITH_AES_128_CCM_8) against OpenSSL.
+#
+# OpenSSL is the judge here, not us: it parses our ClientHello, our
+# ServerHello, our key schedule and our records, and it produces the bytes we
+# decode.  A unit test can only prove that two copies of this package agree.
+#
+# Direction A uses `s_server -rev`, which reverses whatever line it reads and
+# writes it back: the reversal that comes out of our client proves that OpenSSL
+# decrypted exactly the bytes we sent, and that we decrypted its answer.
+#
+# Usage: bash tools/interop/openssl_tls.sh   (run from the repository root)
+set -euo pipefail
+
+PSK="moonbit-interop-psk"
+IDENTITY="moonbit"
+CIPHER="PSK-AES128-CCM8"
+CLIENT_TEXT="hello from moonbit client"
+REVERSED=$(printf %s "$CLIENT_TEXT" | rev)
+PSK_HEX=$(printf %s "$PSK" | od -An -tx1 | tr -d ' \n')
+OUT="${TMPDIR:-/tmp}/moonbit-openssl-tls"
+mkdir -p "$OUT"
+
+echo "== CoAP's TLS profile against $(openssl version) =="
+echo "   suite $CIPHER, psk '$PSK' ($PSK_HEX), identity '$IDENTITY'"
+echo
+
+echo "-- Direction A: MoonBit client, OpenSSL server (s_server -rev)"
+timeout 30 openssl s_server -accept 56851 -tls1_2 -nocert \
+  -psk "$PSK_HEX" -cipher "$CIPHER" -rev -quiet \
+  >"$OUT/s_server.txt" 2>&1 &
+PEER=$!
+sleep 2
+moon run --target native cmd/secure-interop -- \
+  tls-client 127.0.0.1:56851 "$PSK" "$IDENTITY" | tee "$OUT/client.txt"
+kill "$PEER" 2>/dev/null || true
+wait "$PEER" 2>/dev/null || true
+if ! grep -q "tls-client: received '$REVERSED'" "$OUT/client.txt"; then
+  echo "FAIL: OpenSSL's reversal of '$CLIENT_TEXT' did not come back" >&2
+  cat "$OUT/s_server.txt" >&2 || true
+  exit 1
+fi
+
+echo
+echo "-- Direction B: OpenSSL client (s_client), MoonBit server"
+moon run --target native cmd/secure-interop -- \
+  tls-server 127.0.0.1:56852 "$PSK" "$IDENTITY" >"$OUT/server.txt" 2>&1 &
+SERVER=$!
+sleep 2
+( printf 'hello from openssl'; sleep 2 ) | \
+  timeout 30 openssl s_client -connect 127.0.0.1:56852 -tls1_2 \
+    -psk "$PSK_HEX" -psk_identity "$IDENTITY" -cipher "$CIPHER" -quiet \
+    >"$OUT/s_client.txt" 2>"$OUT/s_client.err"
+wait "$SERVER" 2>/dev/null || true
+cat "$OUT/server.txt"
+echo "s_client received: '$(cat "$OUT/s_client.txt")'"
+if ! grep -q "tls-server: received 'hello from openssl'" "$OUT/server.txt"; then
+  echo "FAIL: OpenSSL's application data did not reach the MoonBit server" >&2
+  cat "$OUT/s_client.err" >&2 || true
+  exit 1
+fi
+if ! grep -q "hello from moonbit server" "$OUT/s_client.txt"; then
+  echo "FAIL: the MoonBit server's answer did not reach OpenSSL" >&2
+  cat "$OUT/s_client.err" >&2 || true
+  exit 1
+fi
+
+echo
+echo "Both directions completed: TLS 1.2 with $CIPHER, PSK identity '$IDENTITY'."
