@@ -1,6 +1,10 @@
 ///|
 /// CoAP over TLS, end to end: a real socket, a real handshake, and a frame that
 /// only reaches the server after the record layer has decrypted it.
+///
+/// The server task has to be running before the client connects: `connect`
+/// drives the whole handshake and waits for the server's Finished, so a test
+/// that connected first would only measure its own timeout.
 async test "coap over tls: a GET returns 2.05 through a real handshake" {
   let server = @server.Server::new()
   server.add(
@@ -16,15 +20,7 @@ async test "coap over tls: a GET returns 2.05 through a real handshake" {
     hint=b"",
     seed=@crypto.sha256(b"server seed"),
   )
-  let client = TlsClientEndpoint::connect(
-    listener.local_addr(),
-    psk~,
-    identity=b"thermostat",
-    seed=@crypto.sha256(b"client seed"),
-    timeout_ms=4000,
-  )
   defer listener.close()
-  defer client.close()
   @async.with_task_group() <| group => {
     let _serving = group.spawn(() => {
       listener.run(
@@ -33,6 +29,14 @@ async test "coap over tls: a GET returns 2.05 through a real handshake" {
         max_requests_per_connection=1,
       )
     })
+    let client = TlsClientEndpoint::connect(
+      listener.local_addr(),
+      psk~,
+      identity=b"thermostat",
+      seed=@crypto.sha256(b"client seed"),
+      timeout_ms=4000,
+    )
+    defer client.close()
     assert_true(client.is_established())
     let reply = match client.get("/hello", timeout_ms=4000) {
       Some(reply) => reply
@@ -46,8 +50,10 @@ async test "coap over tls: a GET returns 2.05 through a real handshake" {
 }
 
 ///|
-/// The wrong key must stop at the record layer: the client's Finished does not
-/// verify, so the server never sees a frame and the client never sees a reply.
+/// The wrong key must stop at the record layer: the two sides derive different
+/// master secrets, so neither Finished verifies and the server never sees a
+/// frame.  The server runs first here for the same reason as above — without it
+/// this test would pass by timing out, which proves nothing.
 async test "coap over tls: a wrong key yields no reply" {
   let server = @server.Server::new()
   server.add(
@@ -62,19 +68,19 @@ async test "coap over tls: a wrong key yields no reply" {
     hint=b"",
     seed=@crypto.sha256(b"server seed"),
   )
-  let client = TlsClientEndpoint::connect(
-    listener.local_addr(),
-    psk=b"wrong horse battery",
-    identity=b"thermostat",
-    seed=@crypto.sha256(b"client seed"),
-    timeout_ms=800,
-  )
   defer listener.close()
-  defer client.close()
   @async.with_task_group() <| group => {
     let _serving = group.spawn(() => {
       listener.run(max_connections=1, idle_ms=1200)
     })
+    let client = TlsClientEndpoint::connect(
+      listener.local_addr(),
+      psk=b"wrong horse battery",
+      identity=b"thermostat",
+      seed=@crypto.sha256(b"client seed"),
+      timeout_ms=1500,
+    )
+    defer client.close()
     assert_false(client.is_established())
     let reply = client.get("/hello", timeout_ms=600)
     assert_true(reply is None)
