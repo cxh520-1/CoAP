@@ -1,10 +1,10 @@
 # CoAP 项目申报书
 
-> 本文件是仓库内保存的验收基准副本。原文的联系电话与邮箱存放在提交材料里，不进入公开仓库；除此之外正文与提交版一致。
+> 本文件是仓库内保存的验收基准副本，正文与提交版一致；提交版末尾的比赛章程链接未随副本进入公开仓库。
 
 **项目定位：** MoonBit 物联网协议栈 / 设备接入与网关基础设施
-**参赛者：** 曹显灏　　**身份：** 个人开发者
-**GitHub：** [cxh520-1](https://github.com/cxh520-1)　　**开源协议：** Apache-2.0
+**参赛者：** 曹显灏　　**身份：** 个人开发者　　**联系电话：** 18894776513（邮箱 3856909365@qq.com）
+**项目仓库：** [https://github.com/cxh520-1/CoAP](https://github.com/cxh520-1/CoAP)　　**开源协议：** Apache-2.0
 
 ## 生态定位：补齐「报文能解」到「设备能长期在线」的断层
 
@@ -50,6 +50,3 @@ v0.1 交付 12 个包：`wire`（报文与选项）、`blockwise`（分块与 Bl
 ## 当前基础、验收与维护
 
 截至 2026 年 12 月 5 日，上述 12 个包均已实现：15876 行 MoonBit 源码（库 10786 行、演示与互通驱动 1178 行、测试 3912 行；按排除空行与注释的口径计，有效代码 11624 行，其中库 7447 行），173 项测试：161 项在 wasm、wasm-gc、js 三个后端各自全部通过；另有 12 项只有 native 能跑——它们要绑定真实 socket（5 项 UDP、7 项 TCP，其中 2 项要先穿过 TLS 握手、2 项要先穿过 DTLS 握手），native 那一轮跑的是全部 173 项。CI 覆盖 fmt 检查、`check --deny-warn`（默认目标与 native 各一次）、三后端 test、native test、两个回环 demo、四组跨实现互通的构建与运行：aiocoap 0.4.17（TCP 双向）、OpenSSL 3.5.5（TLS 双向、DTLS 由它的 `s_client` 做客户端）、libcoap 4.3.4（明文 UDP 与 `coaps://` 各双向）。验收不靠自述：规范附录的字面字节写成断言，编解码往返用 300 例伪随机报文覆盖，`docs/demo.txt` 与 `docs/demo-udp.txt` 是两次 `moon run` 的真实输出（后者由 CI 逐字节比对，只有临时端口归一），`docs/interop.txt` 是与 aiocoap 两个方向的握手记录、`docs/interop-secure.txt` 是与 OpenSSL 和 libcoap 的记录（CI 每次重跑并断言状态码、载荷与握手计数），README 的快速开始本身就是一个被 `moon test` 执行的测试（公开签名一改就编译失败），另有一个测试把上面那对请求/响应字节钉死，改动代码就会红。TLS 互通有一个只为测试存在的开关：`TLS_PSK_WITH_AES_128_CCM_8` 的 tag 只有 8 字节，OpenSSL 默认安全等级（2）把它按 64 位强度剔除，两端因此显式要求 `@SECLEVEL=0`——这是测试配置，不是对套件的推荐，装到设备上应换 16 字节 tag 的套件。真实设备互通、证书与 DH 类密钥交换、TLS 1.3 与 LwM2M 仍属后续范围，本版不声称已验证。native 后端在 CI 的 Ubuntu 上运行（系统 gcc；`moonbitlang/async` 的 Windows 实现只支持 MSVC，本机 Windows 检出跑不了 native），所以 native 的结论以 CI 记录为准，不是本机自述。项目为原创、非移植，采用 Apache-2.0，以真实提交公开开发。开发过程使用 AI 辅助起草代码、比对规范条文与枚举测试；范围取舍、验收标准与发布由我负责。
-
-**项目仓库：** [https://github.com/cxh520-1/CoAP](https://github.com/cxh520-1/CoAP)
-**赛事依据：** [比赛章程](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd)
