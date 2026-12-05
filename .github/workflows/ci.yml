@@ -16,6 +16,12 @@ jobs:
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
+      - name: Refresh the registry index
+        run: |
+          # `moonbitlang/async` only appears in a recent index; the snapshot the
+          # installer ships is older, and dependency resolution fails without it.
+          moon update
+
       - name: Show toolchain version
         run: moon version
 
