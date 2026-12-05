@@ -91,7 +91,7 @@ async fn main {
       "    first 16 bytes  \{@wire.hex_encode(@wire.slice_bytes(whole, 0, 16))}",
     )
     println(
-      "    last 16 bytes   \{@wire.hex_encode(@wire.slice_bytes(whole, 6128, 16))}",
+      "    last 16 bytes   \{@wire.hex_encode(@wire.slice_bytes(whole, 6128, 6144))}",
     )
   }
   banner("what the socket saw")
