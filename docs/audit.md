@@ -667,7 +667,7 @@ bash tools/interop/libcoap.sh
 | 本地 `moon fmt --check` | 通过（注释不改格式） |
 | 本地 `moon check --deny-warn` | 通过 |
 | 本地 `moon test`（wasm） | 161/161，与整改前同数（改动只在注释与文档） |
-| CI | `License notices are present` 首次运行通过，其余 30 步照旧全绿 |
+| CI | 提交 `1d05917` 的 run `47752577372`：新增的 `License notices are present` 首次运行通过，其余 30 步照旧全绿（共 31 步） |
 | 分发形态：源码 | 版权行与条件随源码保留：`THIRD-PARTY-NOTICES.md` 在仓库根，`oscore_wbtest.mbt` 头部另有 §6.d 通知 |
 | 分发形态：二进制 | 声明文件在 `<repo>/THIRD-PARTY-NOTICES.md`；打包二进制分发时须一并附上，这是 §4.c 第二项再分发条件的要求，已写进声明文件的 Scope 之上 |
 
