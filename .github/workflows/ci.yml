@@ -52,6 +52,19 @@ jobs:
           grep -q 'IETF Trust' packages/oscore/oscore_wbtest.mbt
           grep -q 'THIRD-PARTY-NOTICES.md' README.md
 
+      - name: Security policy points somewhere
+        run: |
+          # A SECURITY.md that names no reachable channel is worse than none: it
+          # tells a reporter the project is ready to receive reports and then
+          # leaves them nowhere to send one.  Assert both channels and the link
+          # from the README, so neither can be dropped while tidying.
+          set -eu
+          test -f SECURITY.md
+          grep -q 'security/advisories/new' SECURITY.md
+          grep -q '3856909365@qq.com' SECURITY.md
+          grep -q 'SECURITY.md' README.md
+          grep -q '明确不做' SECURITY.md
+
       - name: Format check
         run: moon fmt --check
 

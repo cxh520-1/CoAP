@@ -387,6 +387,12 @@ moon test --target native    # needs a C toolchain; opens real sockets
 | CoAP over TLS / over DTLS 端点 | 完成：`packages/tcp/tls_endpoint.mbt` 与 `packages/udp/dtls_endpoint.mbt`，各 2 个 native 测试 |
 | 与 aiocoap 的双向互通 | 完成：CI 每次运行都做两个方向，GET 与 POST 均通过 |
 
+## 安全
+
+漏洞报告渠道（GitHub 私密安全通告，邮箱备用）、支持范围、哪些是设计边界而非缺陷，以及采用前应当知道的强度边界，见 [`SECURITY.md`](SECURITY.md)。
+
+本库没有做过安全审计。与规范逐值一致、与三个实现互通，说明的是「符合规范」，不是「没有侧信道」。
+
 ## 许可
 
 项目代码采用 Apache-2.0，见 `LICENSE`。
