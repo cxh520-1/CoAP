@@ -52,10 +52,11 @@ the top of `packages/oscore/oscore_wbtest.mbt`:
 
 RFC 8613 is the only document cited by this repository that designates Code
 Components, and Section 4.c attaches only to documents that do. The tests also
-quote packet bytes from RFC 7252's examples and numeric vectors from RFC 4231
-(HMAC-SHA-256) and RFC 5869 (HKDF); those documents designate no Code Components
-— the provision itself was introduced by the Trust Legal Provisions in 2015,
-after they were published — so what is quoted there are values of the protocol
-and of the primitives, not licensed code. The bytes are quoted for the same
-reason the OSCORE vectors are: to make a failure point at the specification
-rather than at an interpretation of it.
+carry packet bytes that this implementation encodes itself against RFC 7252, and
+numeric vectors quoted from RFC 4231 (HMAC-SHA-256) and RFC 5869 (HKDF). None of
+those documents designates Code Components — the provision was introduced by the
+Trust Legal Provisions in 2015, after they were published — so what appears there
+is the protocol's own encoding and the primitives' values, not licensed code.
+Nothing from RFC 7252 is reproduced verbatim: the request and response bytes
+quoted in the README and the proposal are this repository's output for
+`/sensors/temp`, and the ETag is the first four bytes of `SHA-256("21.5 C")`.
