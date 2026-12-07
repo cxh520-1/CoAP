@@ -6,30 +6,30 @@
 
 ## 生态定位：补齐「报文能解」到「设备能长期在线」的断层
 
-CoAP 的难点不在单个报文的编解码，而在长期正确性：confirmable 消息要按规范给定的数值退避重传，重复的 CON 不能让业务再执行一次；空 ACK 之后可能永远等不到独立响应；订阅的新旧必须在 24 位序号回绕处判对；TCP 承载下 socket 不报错也不等于对端还活着；分块的偏移只能信选项里的 NUM，靠累计计数推断就会在跳号时错位；OSCORE 的 nonce 与 AAD 差一个字节位置，结果就是「自己能解开、对端解不开」。MoonBit 目前没有承接这些语义的原生库：直接绑 C 的 libcoap 无法在 MoonBit 内组合与调试，只封装 HTTP 又要把重试、去重、订阅重新实现一遍。
+CoAP 的难点不在单个报文的编解码，而在长期正确性：confirmable 消息要按规范给定的数值退避重传，重复的 CON 不能让业务再执行一次；空 ACK 之后可能永远等不到独立响应；订阅的新旧必须在 24 位序号回绕处判对；TCP 承载下 socket 不报错也不等于对端还活着；分块的偏移只能信选项里的 NUM，靠累计计数推断就会在跳号时错位；OSCORE 的 nonce 与 AAD 差一个字节位置，结果就是「自己能解开、对端解不开」。这些语义目前在 MoonBit 生态里还没有对应的原生实现：已发布的 MoonBit CoAP 库覆盖 RFC 7252 单播子集（见下表），直接绑 C 的 libcoap 无法在 MoonBit 内组合与调试，只封装 HTTP 又要把重试、去重、订阅重新实现一遍。
 
 成熟参照是 C 的 libcoap、Java 的 Californium 与 Python 的 aiocoap，它们都不能作为 MoonBit 包直接组合。优势不在 API 数量，而在 MoonBit 原生组合、sans-IO 下故障可复现，以及每个故障点都有测试钉住。
 
-Mooncakes 上已有一个 MoonBit 原生 CoAP 库 `sujy123456/mooncoap@0.1.1`（2026-10-04 发布，截至 2026-12-05 为 192 次下载）。差异必须逐项写明，否则「又写了一个 CoAP」就是重复劳动：
+Mooncakes 上已有一个 MoonBit 原生 CoAP 库 `sujy123456/mooncoap@0.1.1`（2026-10-04 发布，截至 2026-12-05 为 192 次下载）。下面按维度列出两者在覆盖范围上的差异：左列取自该实现 README 的「支持范围」与仓库内的 `PROTOCOL_MATRIX.md`（`moon view`，2026-12-04），右列由本仓库代码与 CI 支撑。表只陈述范围，不评价该实现。
 
-| 维度 | `sujy123456/mooncoap@0.1.1`（README 自述 + 0.1.1 源码检索确认） | 本项目 v0.1（本仓库代码与 CI 实测） |
+| 维度 | `sujy123456/mooncoap@0.1.1`（其自述） | 本项目 v0.1（本仓库代码与 CI 实测） |
 |---|---|---|
 | 规范范围 | RFC 7252 单播子集 + RFC 6690 | RFC 7252 + 6690 + 7959 + 7641 + 8323 + 8613 + 7967，另加 RFC 5246 / 6347（TLS 1.2 与 DTLS 1.2，仅 PSK） |
-| 分块 RFC 7959 | 声明不支持 | Block1 重组、Block2 切片、Size1 预检回 `4.13`、`4.08` 回带期望块号 |
-| 订阅 RFC 7641 | 声明不支持 | 订阅表、24 位序号回绕 + 128 秒窗口、RST 与 `Observe: 1` 两种取消 |
-| TCP 承载 RFC 8323 | 声明不支持 | 三段扩展长度分帧、CSM 首帧强制、Ping/Pong 保活、Release/Abort |
-| 端到端加密 RFC 8613 | 声明不支持，README 自述「无加密与认证」 | OSCORE 封装，自带 SHA-256 / HMAC / HKDF / AES-128 / CCM，附录 C 7 组向量 |
+| 分块 RFC 7959 | 不在其范围内 | Block1 重组、Block2 切片、Size1 预检回 `4.13`、`4.08` 回带期望块号 |
+| 订阅 RFC 7641 | 不在其范围内 | 订阅表、24 位序号回绕 + 128 秒窗口、RST 与 `Observe: 1` 两种取消 |
+| TCP 承载 RFC 8323 | 不在其范围内 | 三段扩展长度分帧、CSM 首帧强制、Ping/Pong 保活、Release/Abort |
+| 端到端加密 RFC 8613 | 不在其范围内；README 自述「无加密与认证」 | OSCORE 封装，自带 SHA-256 / HMAC / HKDF / AES-128 / CCM，附录 C 7 组向量 |
 | socket 层 | 自带 native UDP（依赖 `moonbitlang/async`），默认 native 目标 | `packages/udp` 与 `packages/tcp` 分别提供 native UDP 与 TCP 端点；协议核心仍是 sans-IO，wasm / wasm-gc / js 三后端照常构建 |
 | 响应缓存 | LRU + Max-Age + `2.03` 重验证 | 同样实现（`cache` 包）：Max-Age 新鲜度、`2.03` 只刷新时间不换载荷、失败淘汰、按 peer 分键，另有 LRU 上限 |
-| 内容协商 | `Accept` 支持单表示，不做编码转换 | 声明格式与 `Accept` 比对，不符回 `4.06` |
-| 响应类抑制 RFC 7967 | 未实现（选项 258 未在选项表登记） | `No-Response` 按 2.xx / 4.xx / 5.xx 位图抑制，CON 请求仍回空 ACK 以免重传 |
-| 传输层安全 | `PROTOCOL_MATRIX.md` 自述 `DTLS/OSCORE \| 不支持` | `packages/tls`：TLS 1.2 与 DTLS 1.2，PSK 与 `TLS_PSK_WITH_AES_128_CCM_8`，自实现 PRF、密钥块、AEAD 记录、Cookie 交换与 flight 重传；CoAP over TLS / over DTLS 各有一个真实 socket 端点 |
-| 大表示订阅 RFC 7959 §3.4 | 结构上不可能：无 Observe 也无 Blockwise | 通知只带首块 + `Block2: 0/1/SZX` + `Size2` + ETag，其余块由普通 GET 补齐，ETag 中途变化即判失败 |
-| 外部互通 | 有 aiocoap 双向互通脚本 | 有：aiocoap 0.4.17（TCP 双向）、OpenSSL 3.5.5（TLS 双向；DTLS 由它的 `s_client` 当客户端，另一方向交给 libcoap 的 OpenSSL 后端）、libcoap 4.3.4（明文 UDP 与 DTLS 各双向），四组脚本都在 CI 里每次重跑 |
+| 内容协商 | 支持 `Accept`（README 列入资源能力） | 声明格式与 `Accept` 比对，不符回 `4.06`，不做编码转换 |
+| 响应类抑制 RFC 7967 | 其 README 未列选项 258 | `No-Response` 按 2.xx / 4.xx / 5.xx 位图抑制，CON 请求仍回空 ACK 以免重传 |
+| 传输层安全 | `PROTOCOL_MATRIX.md` 记为不支持 | `packages/tls`：TLS 1.2 与 DTLS 1.2，PSK 与 `TLS_PSK_WITH_AES_128_CCM_8`，自实现 PRF、密钥块、AEAD 记录、Cookie 交换与 flight 重传；CoAP over TLS / over DTLS 各有一个真实 socket 端点 |
+| 大表示订阅 RFC 7959 §3.4 | 其范围不含 Observe 与 Blockwise | 通知只带首块 + `Block2: 0/1/SZX` + `Size2` + ETag，其余块由普通 GET 补齐，ETag 中途变化即判失败 |
+| 外部互通 | 有 aiocoap 双向互通脚本 | aiocoap 0.4.17（TCP 双向）、OpenSSL 3.5.5（TLS 双向；DTLS 由它的 `s_client` 当客户端，另一端由 libcoap 的 OpenSSL 后端承担）、libcoap 4.3.4（明文 UDP 与 DTLS 各双向），四组脚本在 CI 里每次重跑 |
 
-被 RFC 本身决定的部分——编解码、退避、NSTART、去重、ETag、缓存、发现——两者行为必然接近，这不是相似实现，而是同一份规范的两个切面。真正的分界是：本项目把对方明确排除的五块（分块、订阅、TCP 承载、OSCORE、DTLS）做成主体，并为此自带密码学原语；这四块叠加之后出现的能力，对方结构上没有——6 KiB 表示被订阅时，通知只带第一块，客户端用普通 GET 补完余下块并按 ETag 校验是否同一版本（RFC 7959 §3.4），没有 Observe 和 Blockwise 就无从实现。两边曾经各有一处对方没有的东西：对方有 native socket 与 aiocoap 互通，本项目有七份 RFC 的覆盖。这两处本版都补上了——`packages/udp` / `packages/tcp` 提供真实端点，`cmd/tcp-interop` 与 aiocoap 双向握手（GET 与 POST 均通过，记录见仓库 `docs/interop.txt`）。第三处是传输层安全：对方 `PROTOCOL_MATRIX.md` 把 `DTLS/OSCORE` 并列写成「不支持」，而本版两者都实现了；`packages/tls` 的 TLS 1.2 与 DTLS 1.2 不是只与自己的另一端握手，它和 OpenSSL 3.5.5 协商到同一个套件、和 libcoap 4.3.4 互换 `coaps://` 报文（记录见 `docs/interop-secure.txt`）。差距回到协议覆盖本身。
+被 RFC 本身决定的部分——编解码、退避、NSTART、去重、ETag、缓存、发现——两者行为接近，因为那是同一份规范的两处落点。差异在覆盖范围：本项目把分块、订阅、TCP 承载、OSCORE 与 DTLS 五块纳入主体，并为此自带对称密码原语。这五块叠加后才有的一项能力——6 KiB 表示被订阅时，通知只带第一块，客户端用普通 GET 补完余下块并按 ETag 校验是否为同一版本（RFC 7959 §3.4）——依赖 Observe 与 Blockwise 同时存在，因此只在同时覆盖这两项的实现里成立。本项目的互通记录见仓库 `docs/interop.txt` 与 `docs/interop-secure.txt`。
 
-「不支持」不是转述它的文档：我克隆 0.1.1 源码（HEAD `2668648`）逐项检索过——已知选项表（`options.mbt`）只登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / 35 / 39 / 60 十四项，没有 6（Observe）、9（OSCORE）、23（Block2）、27（Block1），未登记的关键选项（奇数编号）一律以 `Unsupported("unknown critical option")` 拒绝（`validate_options` 的每个调用点都传空的支持表）；全仓库检索不到 Blockwise 状态、RFC 7641 的订阅逻辑（14 处 `observe` 全是 `observe_time` 这类读时钟的内部方法）、`CSM` / `Ping` / `Pong` 信令，也没有 `AES` / `HMAC` / `HKDF` 任何对称密码实现，更没有 DTLS 的记录层。规模上库部分是根包加 `udp/` 子包（另有 `cmd/` 与 `examples/` 驱动）、60 个测试块（57 个 `test` 加 3 个 `async test`）、默认 `preferred_target = "native"`；本项目 12 个包、173 个测试：161 个在 wasm / wasm-gc / js 三后端各自全通过，12 个只有 native 能跑（5 个 UDP、7 个 TCP，其中 2 个要先完成 TLS 握手、2 个要先完成 DTLS 握手），native 那一轮跑全部 173 个。
+右列的规模：12 个包、173 个测试，161 个在 wasm / wasm-gc / js 三后端各自全通过，12 个只有 native 能跑（5 个 UDP、7 个 TCP，其中 2 个要先完成 TLS 握手、2 个要先完成 DTLS 握手）。
 
 ## 交付范围：以一条可验收的设备会话为边界
 

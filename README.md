@@ -95,26 +95,26 @@ cmd/secure-interop    —               与 OpenSSL 双向握手：TLS 与 DTLS 
 
 ## 与既有 MoonBit CoAP 实现的差异
 
-Mooncakes 上已有 `sujy123456/mooncoap@0.1.1`（2026-10-04 发布）。两个库在 RFC 7252 层面必然长得像，因为报文格式与退避规则是规范写死的；差别在覆盖面与交付边界。下表左列取自它 README 的「支持范围」章节（`moon view sujy123456/mooncoap`，2026-12-04），右列由本仓库代码与 CI 支撑。
+Mooncakes 上已有 `sujy123456/mooncoap@0.1.1`（2026-10-04 发布）。两个库在 RFC 7252 层面必然接近，因为报文格式与退避规则由规范写死；差别在覆盖范围与交付边界。下表只陈述双方的范围，不作评价：左列取自它 README 的「支持范围」章节与仓库内的 `PROTOCOL_MATRIX.md`（`moon view sujy123456/mooncoap`，2026-12-04），右列由本仓库代码与 CI 支撑。
 
-| 维度 | `sujy123456/mooncoap@0.1.1` | 本库 v0.1 |
+| 维度 | `sujy123456/mooncoap@0.1.1`（其自述） | 本库 v0.1（本仓库代码与 CI） |
 |---|---|---|
-| 规范范围 | RFC 7252 单播子集 + RFC 6690 | RFC 7252 + 6690 + 7959 + 7641 + 8323 + 8613 |
-| 分块 RFC 7959 | 不支持 | `packages/blockwise`：Block1 重组、Block2 切片、`4.08` / `4.13` 重协商 |
-| 订阅 RFC 7641 | 不支持 | `packages/observe`：序号回绕 + 128 秒窗口、RST 与 `Observe: 1` 取消 |
-| TCP 承载 RFC 8323 | 不支持 | `packages/stream`：三段扩展长度、CSM 首帧、Ping 保活、Release/Abort |
-| 端到端加密 RFC 8613 | 不支持（README：「无加密与认证」） | `packages/oscore` + `packages/crypto`：自实现 SHA-256 / HMAC / HKDF / AES-128 / CCM |
-| 传输层安全 | 不支持 | `packages/tls`：TLS 1.2 与 DTLS 1.2，PSK + `TLS_PSK_WITH_AES_128_CCM_8`，自实现 PRF、密钥块、AEAD 记录、Cookie 与重传 |
+| 规范范围 | RFC 7252 单播子集 + RFC 6690 | RFC 7252 + 6690 + 7959 + 7641 + 8323 + 8613 + 7967，另加 RFC 5246 / 6347（TLS 1.2 与 DTLS 1.2，仅 PSK） |
+| 分块 RFC 7959 | 不在其范围内 | `packages/blockwise`：Block1 重组、Block2 切片、`4.08` / `4.13` 重协商 |
+| 订阅 RFC 7641 | 不在其范围内 | `packages/observe`：序号回绕 + 128 秒窗口、RST 与 `Observe: 1` 取消 |
+| TCP 承载 RFC 8323 | 不在其范围内 | `packages/stream`：三段扩展长度、CSM 首帧、Ping 保活、Release/Abort |
+| 端到端加密 RFC 8613 | 不在其范围内（README：「无加密与认证」） | `packages/oscore` + `packages/crypto`：自实现 SHA-256 / HMAC / HKDF / AES-128 / CCM |
+| 传输层安全 | `PROTOCOL_MATRIX.md` 记为不支持 | `packages/tls`：TLS 1.2 与 DTLS 1.2，PSK + `TLS_PSK_WITH_AES_128_CCM_8`，自实现 PRF、密钥块、AEAD 记录、Cookie 与重传 |
 | socket 层 | 自带 native UDP 端点，依赖 `moonbitlang/async`，默认 native | `packages/udp` 与 `packages/tcp` 分别提供 native UDP 与 TCP 端点；协议核心仍是 sans-IO，wasm / wasm-gc / js 三后端也照常构建 |
-| 响应缓存 | LRU + Max-Age + `2.03` 重验证 | `packages/cache`：同样的 Max-Age 与 `2.03` 重验证，另有 LRU 上限 |
-| 内容协商 | `Accept` 支持单表示 | 声明格式与 `Accept` 比对，不符回 `4.06` |
-| 响应类抑制 RFC 7967 | 未实现（选项 258 不在选项表） | `No-Response` 位图抑制，CON 仍回空 ACK |
-| 大表示订阅 RFC 7959 §3.4 | 结构上不可能（无 Observe / Blockwise） | 通知只带首块 + `Block2` + `Size2` + ETag，其余由普通 GET 补齐 |
-| 外部互通 | 有 aiocoap 双向互通脚本 | 有：aiocoap 0.4.17（TCP 双向）、OpenSSL 3.5.5（TLS 双向；DTLS 由它的 `s_client` 当客户端，另一方向由 libcoap 的 OpenSSL 后端承担）、libcoap 4.3.4（明文 UDP 与 DTLS 各双向），四组脚本都在 CI 里跑 |
+| 响应缓存 | LRU + Max-Age + `2.03` 重验证 | 同样的 Max-Age 与 `2.03` 重验证，另有 LRU 上限 |
+| 内容协商 | 支持 `Accept`（README 列入资源能力） | 声明格式与 `Accept` 比对，不符回 `4.06`，不做编码转换 |
+| 响应类抑制 RFC 7967 | 其 README 未列选项 258 | `No-Response` 位图抑制，CON 仍回空 ACK |
+| 大表示订阅 RFC 7959 §3.4 | 其范围不含 Observe 与 Blockwise | 通知只带首块 + `Block2` + `Size2` + ETag，其余由普通 GET 补齐 |
+| 外部互通 | 有 aiocoap 双向互通脚本 | 有：aiocoap 0.4.17（TCP 双向）、OpenSSL 3.5.5（TLS 双向；DTLS 由它的 `s_client` 当客户端，另一端由 libcoap 的 OpenSSL 后端承担）、libcoap 4.3.4（明文 UDP 与 DTLS 各双向），四组脚本都在 CI 里跑 |
 
-两边曾经各有一处对方没有的东西：它有 native socket 与 aiocoap 互通，本库有七份 RFC 的覆盖。这两处现在都补上了——`packages/udp` / `packages/tcp` 提供真实端点，`cmd/tcp-interop` 与 aiocoap 双向握手，记录见 [`docs/interop.txt`](docs/interop.txt)。剩下的差距回到协议覆盖本身。
+被 RFC 本身决定的部分——编解码、退避、NSTART、去重、ETag、缓存、发现——两者行为接近，因为那是同一份规范的两处落点。差异在覆盖范围：本库把分块、订阅、TCP 承载、OSCORE 与 DTLS 五块纳入主体，并为此自带对称密码原语。这五块叠加后才有的一项能力——6 KiB 表示被订阅时，通知只带首块，其余块由普通 GET 补齐并按 ETag 校验版本（RFC 7959 §3.4）——依赖 Observe 与 Blockwise 同时存在。
 
-左列的「不支持」经过源码核对，不是转述文档：0.1.1 的已知选项表（`options.mbt`）只登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / 35 / 39 / 60 十四项，没有 6（Observe）、9（OSCORE）、23（Block2）、27（Block1）；未登记的关键选项按 `Unsupported("unknown critical option")` 拒绝；全仓库检索不到 Blockwise 状态、RFC 7641 订阅、`CSM` / `Ping` / `Pong` 信令与任何对称密码实现。它的测试规模是 60 个测试块（57 个 `test` 加 3 个 `async test`）、默认 `preferred_target = "native"`；本库是 173 个测试，161 个跑在 wasm / wasm-gc / js 三后端，12 个跑在 native 的真实 socket 上（5 个 UDP、7 个 TCP，其中 4 个要先完成 TLS 或 DTLS 握手）。
+右列的规模：12 个包、173 个测试，161 个在 wasm / wasm-gc / js 三后端各全通过，12 个只有 native 能跑。互通记录在 [`docs/interop.txt`](docs/interop.txt) 与 [`docs/interop-secure.txt`](docs/interop-secure.txt)，测试分布见「测试」一节。
 
 ## 生命周期与责任边界
 
