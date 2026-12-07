@@ -389,4 +389,6 @@ moon test --target native    # needs a C toolchain; opens real sockets
 
 ## 许可
 
-Apache-2.0，见 `LICENSE`。
+项目代码采用 Apache-2.0，见 `LICENSE`。
+
+有一处例外，写在 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)：`packages/oscore/oscore_wbtest.mbt` 里 RFC 8613 附录 C 的测试向量是从该文档中提取的 Code Components，按 IETF Trust Legal Provisions（TLP 5）§4.c 的 Revised BSD License 分发，不适用 Apache-2.0。§4.e 允许「完整许可正文」或「§6.d 简短通知」二者择一，这里两者都在：完整正文、版权声明、三项条件与免责声明在 `THIRD-PARTY-NOTICES.md`，§6.d 通知在该测试文件的头部。RFC 8613 里印的是 "Simplified BSD License"，那是它出版时的措辞；IETF Trust 已于 2021-09-21 更正为 Revised BSD，并说明许可正文未改。

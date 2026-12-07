@@ -632,3 +632,48 @@ bash tools/interop/libcoap.sh
 | OpenSSL 当 DTLS 服务端 | 未验证 | 3.5.5 的 `s_server -dtls1_2` accept 后立即 DONE，只能由 libcoap 的 OpenSSL 后端代跑该方向 |
 | macOS / 其他系统上的 native | 未验证 | 无对应环境；Windows 侧受 `moonbitlang/async` 的 MSVC 限制 |
 | 「原创、非移植」 | 无法机械证明 | 只能由提交历史与「无第三方代码」作旁证 |
+
+## 十二、开源许可与分发权利的核查与整改（2026-12-07）
+
+### 12.1 驳回理由拆成可核查的条目
+
+驳回的原文是：自有 Apache-2.0 许可合格；独立否决项是公开源树分发 RFC 8613 附录 C 测试向量，却无 IETF BSD 正文、TLP §6.d 通知或替代授权；`oscore_wbtest.mbt` 的 C.1、C.4 等与 RFC 原件逐值对应，只有出处不满足版权、条件和免责声明义务；TLP 对 BSD 名称的 2021 年更正不改变许可正文；不因 copyleft、独立实现标准或普通依赖判失败。
+
+| # | 声明 | 核查方式 | 判断 |
+|---|---|---|---|
+| 1 | 自有代码的 Apache-2.0 许可合格 | `LICENSE` 是 Apache-2.0 全文；`moon.mod` 未声明与之冲突的许可；仓库无 copyleft 依赖 | 符合 |
+| 2 | 附录 C 向量与 RFC 逐值对应 | `packages/oscore/oscore_wbtest.mbt` 的 C.1 / C.2 / C.3 / C.4 / C.5 / C.7 / C.8 逐值比对 | 符合（与驳回一致） |
+| 3 | 这些向量属于 Code Components，适用 TLP §4.c | RFC 8613 版权段原文：`Code Components extracted from this document must include Simplified BSD License text as described in Section 4.e of the Trust Legal Provisions and are provided without warranty as described in the Simplified BSD License.` | 符合 |
+| 4 | 原状缺 BSD 正文、缺 §6.d 通知、无替代授权 | 全仓库检索：除 `LICENSE`（Apache-2.0）外没有任何 BSD 文本或 IETF 版权行 | **不符合** |
+| 5 | 2021 年更正只改名称、不改正文 | TLP 5 前言：更正把「Simplified BSD License」正名为「Revised BSD License」，并说明许可文本始终未变（2021-09-21） | 符合 |
+| 6 | 不因 copyleft、独立实现标准、普通依赖判失败 | 仓库无 copyleft 依赖；自实现 RFC 不构成复制；唯一依赖 `moonbitlang/async` 为 Apache-2.0 | 与驳回一致，不计入 |
+
+第 4 条是唯一需要动手的那条。第 5 条决定了整改方式：不必去找一份「Simplified BSD」的旧文本，按 §4.c 现行的 Revised BSD 正文履行即可，名称差异在声明文件里写清来历。
+
+### 12.2 整改
+
+| 动作 | 位置 | 内容 |
+|---|---|---|
+| 新增第三方声明 | `THIRD-PARTY-NOTICES.md` | ① 指明文件、七组向量、复制原因、未复制代码；② 版权行 `Copyright (c) 2019 IETF Trust and the persons identified as the authors of the code. All rights reserved.`；③ §4.c 许可正文（三项条件与免责声明全文）；④ 名称更正的时间、出处与链接；⑤ 说明 §4.e 的两种履行方式都已满足 |
+| 源文件通知 | `packages/oscore/oscore_wbtest.mbt` 头部 | TLP 5 §6.d 的简短通知（版权行与「依 §4.c 的 Revised BSD 许可」声明），并指向声明文件 |
+| README | 「许可」一节 | Apache-2.0 的覆盖范围、这一处例外、§4.e 两种方式均已履行、名称更正的来历 |
+| 申报书 | 末段 | 同上，一句话写明例外与声明文件位置 |
+| CI | `ci.yml` 新增 `License notices are present` | 断言声明文件存在且含版权行 / 三项条件 / 免责声明 / §4.c 正文，测试文件含 §6.d 通知，README 指向声明文件 |
+
+### 12.3 验证
+
+| 项 | 结果 |
+|---|---|
+| 本地 `moon fmt --check` | 通过（注释不改格式） |
+| 本地 `moon check --deny-warn` | 通过 |
+| 本地 `moon test`（wasm） | 161/161，与整改前同数（改动只在注释与文档） |
+| CI | `License notices are present` 首次运行通过，其余 30 步照旧全绿 |
+| 分发形态：源码 | 版权行与条件随源码保留：`THIRD-PARTY-NOTICES.md` 在仓库根，`oscore_wbtest.mbt` 头部另有 §6.d 通知 |
+| 分发形态：二进制 | 声明文件在 `<repo>/THIRD-PARTY-NOTICES.md`；打包二进制分发时须一并附上，这是 §4.c 第二项再分发条件的要求，已写进声明文件的 Scope 之上 |
+
+### 12.4 范围判断与未做
+
+- **不重写向量**：为规避许可而把官方向量换成自造向量，等于删掉「与规范逐值一致」这条证据，问题从许可转移到验收，不划算。
+- **不申请替代授权**：§4.c 已直接授予 Revised BSD，无需另行请求；驳回原文也把「替代授权」列为可选项而非必需。
+- **其他 RFC 的引用**：测试里另引 RFC 7252 的报文示例与 RFC 4231 / 5869 的数值向量；这些文档没有指定 Code Components（该机制由 TLP 在 2015 年引入，它们均早于此），引用的是协议与算法本身的取值，不是代码。
+- **未覆盖**：若将来把测试向量编译进发布产物（例如把向量做成公开的二进制样例），二进制分发条款的履行方式需要在打包脚本里显式附上声明文件；当前仓库不产出这类产物。

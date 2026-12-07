@@ -6,6 +6,21 @@
 /// vectors, so a wrong alignment in the nonce, a swapped key, a missing flag or
 /// an extra byte in the AAD shows up as a byte mismatch instead of as a vague
 /// "does not decrypt" at runtime.
+///
+/// The values themselves are Code Components extracted from RFC 8613, so they
+/// carry the IETF Trust's Revised BSD License rather than this repository's
+/// Apache-2.0.  The notification below is the one TLP 5, Section 6.d allows in
+/// place of the whole text; the whole text, the conditions and the disclaimer
+/// are in `THIRD-PARTY-NOTICES.md` at the repository root.
+
+// Copyright (c) 2019 IETF Trust and the persons identified as authors of the
+// code. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, is permitted pursuant to, and subject to the license terms
+// contained in, the Revised BSD License set forth in Section 4.c of the IETF
+// Trust's Legal Provisions Relating to IETF Documents
+// (https://trustee.ietf.org/license-info).
 
 ///|
 /// Local hex helper, so the assertions read like the RFC.

@@ -37,6 +37,21 @@ jobs:
             exit 1
           fi
 
+      - name: License notices are present
+        run: |
+          # The OSCORE vectors are Code Components extracted from RFC 8613, so
+          # the repository ships the IETF Trust's BSD text, and the file that
+          # carries the vectors carries the TLP 5 Section 6.d notification too.
+          # Removing either is a licensing change, not a cleanup.
+          set -eu
+          test -f THIRD-PARTY-NOTICES.md
+          grep -q 'Copyright (c) 2019 IETF Trust' THIRD-PARTY-NOTICES.md
+          grep -q 'Neither the name of Internet Society' THIRD-PARTY-NOTICES.md
+          grep -q 'AS IS' THIRD-PARTY-NOTICES.md
+          grep -q 'Revised BSD License' packages/oscore/oscore_wbtest.mbt
+          grep -q 'IETF Trust' packages/oscore/oscore_wbtest.mbt
+          grep -q 'THIRD-PARTY-NOTICES.md' README.md
+
       - name: Format check
         run: moon fmt --check
 
