@@ -996,7 +996,9 @@ RFC 8613 附录 C 有 C.1–C.8 八组向量，声明文件的表列 C.1–C.5�
 | `moon view sujy123456/mooncoap` | `Published: 2026-10-04T13:06:37Z`、`Downloads: 192`，与申报书一致 |
 | `count_lines.py` | 库 37 文件 10786 行（有效 7447）、测试 18 文件 3978 行、演示与驱动 5 文件 1178 行；合计 15942 / 有效 11624 |
 
-**环境 B：GitHub Actions `ubuntu-latest`**，run `48042198407`（`head_sha` = `4e96324`，`completed / success`，31 个步骤全绿）。与本申报书相关的步骤逐条通过：`Test (native, including the real socket tests)`、`Run the demo`、`Run the socket demo`、`Interop, direction A/B`、`Interop with OpenSSL over TLS`、`over DTLS`、`Interop with libcoap over UDP and DTLS`。native 的具体条数在日志里，本地无法打开该 run 的日志正文（GitHub 日志接口返回 401），因此 173 这个数由本地计数给出：`packages/**` 172 个测试块 + 根包 1 项（`README.mbt.md` 的示例），与 run `47520356570` 记录的 `Total tests: 173` 一致。
+**环境 B：GitHub Actions `ubuntu-latest`**，run `48042198407`（`head_sha` = `4e96324`，`completed / success`，31 个步骤全绿）。与本申报书相关的步骤逐条通过：`Test (native, including the real socket tests)`、`Run the demo`、`Run the socket demo`、`Interop, direction A/B`、`Interop with OpenSSL over TLS`、`over DTLS`、`Interop with libcoap over UDP and DTLS`。
+
+本节改动（锁 aiocoap 版本、收紧措辞）推送后另有一轮 run `48044150299`（`9418e61`，`completed / success`），其日志给出确切的计数：三后端各 `Total tests: 161, passed: 161`，native `Total tests: 173, passed: 173`，安装步骤打印 `aiocoap 0.4.17`。本地计数（`packages/**` 172 个测试块 + 根包 1 项）与之吻合。
 
 ### 19.2 逐项核对（编号与 §11.2 相同）
 
@@ -1110,4 +1112,4 @@ RFC 8613 附录 C 有 C.1–C.8 八组向量，声明文件的表列 C.1–C.5�
 
 功能与代码结论完全一致（62 项判断未变），差别只有三处文档问题（①②③）与行号同步（④）。之所以还要写这一节：§十一 的数处引用在后续提交里已经指偏，如果评审按 §十一 去点行号，会点到无关的行——这比结论对错更容易被当成不严谨。
 
-本节改动后需重跑 CI：`aiocoap==0.4.17` 是否装得上、五个互通步骤是否仍全绿，以新 run 为准。
+本节改动后的 run `48044150299` 已验证：`aiocoap==0.4.17` 正常安装并打印版本，五个互通步骤与其余步骤全部 success，native 173/173。
