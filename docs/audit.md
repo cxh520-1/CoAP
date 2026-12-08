@@ -90,14 +90,14 @@ moon run cmd/demo
 |---|---|---|
 | 不做 DTLS 1.2 | 符合 | 全仓库无 DTLS 相关实现 |
 | 不做 CoAP over WebSockets | 符合 | 无 WebSocket 代码 |
-| BERT（SZX 7）收到即回 `4.02` | 符合（含推断） | `blockwise.mbt:139-141`：`szx == 7` → `Err(BertNotSupported)`；`blockwise.mbt:170-173` 注释标注映射为 `4.02`；`server.mbt:481`：Block 解析失败统一 `Code::bad_option()` 即 `4.02`。测试见 `blockwise_wbtest.mbt:85-86` |
+| BERT（SZX 7）收到即回 `4.02` | 符合（含推断） | `blockwise.mbt:139-141`：`szx == 7` → `Err(BertNotSupported)`；`blockwise.mbt:170-173` 注释标注映射为 `4.02`；`server.mbt:586`：Block 解析失败统一 `Code::bad_option()` 即 `4.02`。测试见 `blockwise_wbtest.mbt:85-86` |
 | 不做组播 | 符合 | 无 IGMP/组播地址处理 |
 | 不做 LwM2M | 符合 | 无对象模型代码 |
 | 不做转发代理 | 符合 | 无 `Proxy-Uri` 转发逻辑（`OPT_PROXY_URI` 仅作选项常量定义，`option.mbt`） |
 | 不做多上下文路由 | 符合 | `oscore` 为单 `SecurityContext`；`README.md:195` 明示不维护按 kid 的注册表 |
 | RFC 8613 附录 C 的 C.1–C.5、C.7、C.8 已断言，C.6 未纳入 | 符合 | `oscore_wbtest.mbt`：c.1(48)、c.2(63)、c.3(78)、c.4 protect(135)/unprotect(151)、c.5(179)、c.7(213)、c.8(240)= **7 组**，无 c.6 |
 
-> BERT 一项的推断说明：`4.02` 响应没有专门的 server 端到端测试，判断依据是 blockwise 解码拒绝 → `server.mbt:481` 统一映射这条代码路径，属于代码推断而非运行记录。
+> BERT 一项的推断说明：`4.02` 响应没有专门的 server 端到端测试，判断依据是 blockwise 解码拒绝 → `server.mbt:586` 统一映射这条代码路径，属于代码推断而非运行记录。
 
 ### 2.4 第 21 行：实现路径
 
@@ -119,7 +119,7 @@ moon run cmd/demo
 
 | 声明 | 判断 | 证据 |
 |---|---|---|
-| Block1 跳号只信选项里的 NUM 与已收字节数 | 符合 | `blockwise.mbt:267-271`：`let offset = block.offset()`（NUM × size），`if offset != received { Err(UnexpectedBlock(...)) }`。注释 `:254` 明示「Offsets are derived from the block option itself rather than from the running total」 |
+| Block1 跳号只信选项里的 NUM 与已收字节数 | 符合 | `blockwise.mbt:273-276`：`let offset = block.offset()`（NUM × size），`if offset != received { Err(UnexpectedBlock(...)) }`。注释 `:260-262` 明示「Offsets are derived from the block option itself rather than from the running total」 |
 | 订阅比较 `(V1<V2 且 V2−V1<2^23) 或 (V1>V2 且 V1−V2>2^23)` | 符合 | `observe.mbt:66-71`：`v1 < v2 && v2 - v1 < SEQ_MODULUS / 2`、`v1 > v2 && v1 - v2 > SEQ_MODULUS / 2` |
 | 保留「距上次超过 128 秒」的豁免 | 符合 | `observe.mbt:22` `FRESHNESS_WINDOW : Int32 = 128`；`:63-65` `if next_time > previous_time + FRESHNESS_WINDOW { return true }`；测试 `observe_wbtest.mbt:38`「the 128 second window overrides sequence ordering」，`:41` 断言「Exactly 128 seconds later is not enough on its own」 |
 | TCP 上第一条非 CSM 一律判违规并 Abort | 符合 | `stream.mbt:414-415` `ProtocolViolation("first message must be a CSM, got {code}")`；demo 第 8 段实跑：`rejected: first message must be a CSM, got 0.01`，`reply to send: NON mid=0 7.05 Abort` |
@@ -263,7 +263,7 @@ moon run cmd/demo               # 期望 9 段，与 docs/demo.txt 逐行一致
 
 | 检索项 | 结果 |
 |---|---|
-| 已知选项表 `options.mbt` | 只登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / 35 / 60；无 6（Observe）、9（OSCORE）、23（Block2）、27（Block1） |
+| 已知选项表 `options.mbt` | 登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / **20** / 35 / **39** / 60 共十五项；无 6（Observe）、9（OSCORE）、23（Block2）、27（Block1）。2026-12-04 首轮只数到十三项（漏 20、39），§十九 复核更正 |
 | 未登记关键选项 | `options.mbt:150-151` → `Unsupported("unknown critical option")`，与「关键扩展选项拒绝」一致 |
 | `Block1` / `Block2` / `blockwise` 全仓库 | 0 命中 |
 | `Observe`（RFC 7641） | 0 命中；14 处 `observe` 全是 `observe_time`（读取时间的内部方法），不是订阅 |
@@ -528,7 +528,7 @@ bash tools/interop/libcoap.sh
 |---|---|---|---|
 | 1 | mooncoap 0.1.1，2026-10-04 发布，指定下载数 | **不符合（数字漂移，已修正）** | `moon view sujy123456/mooncoap`（2026-12-05）：`Published: 2026-10-04T13:06:37Z`，`Downloads: 192`。原文写 191（12-04 查询值），已改为「截至 2026-12-05 为 192 次下载」 |
 | 2 | 对方不支持分块 / 订阅 / TCP 承载 / OSCORE / DTLS | 符合 | 克隆 0.1.1（HEAD `2668648`）：`docs/PROTOCOL_MATRIX.md:21-22` 写 `DTLS/OSCORE \| 不支持`、`Observe/Blockwise \| 不支持`；非测试代码 grep `block1` / `block2` / `csm` / `pong` / `aes` / `hmac` / `hkdf` / `dtls` / `oscore` 均 0 命中；`observe` 14 处全是 `ResponseCache::observe` 与 `observe_time`（读时钟的内部方法），不是 RFC 7641 订阅 |
-| 3 | 对方已知选项表登记 13 个编号 | **不符合（漏项，已修正）** | `options.mbt:59-78` 实际登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / **35 / 39** / 60 共十四项。原文漏了 39（Proxy-Scheme），已补齐 |
+| 3 | 对方已知选项表登记 13 个编号 | **不符合（漏项，已修正；计数仍错，§十九 再改）** | `options.mbt:59-78` 实际登记 1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / **20（Location-Query）** / 35 / **39（Proxy-Scheme）** / 60 共**十五**项。原文写 13，本节写成 14——两处都漏了 20；§十九 已改为十五 |
 | 4 | 对方「57 个 `test` 块」 | **不符合（不完整，已修正）** | 实测 `^\s*test "` 57 个、`^\s*async test "` 3 个，合计 **60** 个测试块。改为「60 个测试块（57 个 `test` 加 3 个 `async test`）」 |
 | 5 | 对方 `preferred_target = "native"`、依赖 `moonbitlang/async` | 符合 | `moon.mod:13` `preferred_target = "native"`；`moon.mod:19-21` `import { "moonbitlang/async@0.22.4" }` |
 | 6 | 对方「单包加 `udp/` 子包」的规模描述 | 符合（口径收窄后） | 库部分是根包 + `udp/`；另有 `cmd/{main,interop_client,interop_server}` 与 4 个 `examples/`。申报书已写明「库部分是根包加 `udp/` 子包（另有 `cmd/` 与 `examples/` 驱动）」 |
@@ -557,7 +557,7 @@ bash tools/interop/libcoap.sh
 | 24 | `cmd/secure-interop` 与 OpenSSL 双向握手（TLS 两方向、DTLS 一端） | 符合 | `docs/interop-secure.txt`：方向 A 收到 `tneilc tibnoom morf olleh`；方向 B `s_client received: 'hello from moonbit server'`；DTLS 同向 |
 | 25 | `cmd/udp-interop` 与 libcoap 在明文与 `coaps://` 上各双向 | 符合 | 同文件 libcoap A–D 四段；方向 C 的 `1 handshake(s), 5 datagrams` 是握手确实走过的旁证 |
 | 26 | 不做 CoAP over WebSockets | 符合 | 全仓库无 WebSocket 实现（`grep -ri websocket packages cmd` 仅 README / 文档提及） |
-| 27 | BERT（SZX 7）收到即回 `4.02` | 符合（推断） | `blockwise.mbt:139-141` → `Err(BertNotSupported)`，测试 `blockwise_wbtest.mbt:80`；到 `4.02` 的映射由 `server.mbt:481` 的统一 `bad_option()` 承担，没有端到端测试，属代码推断 |
+| 27 | BERT（SZX 7）收到即回 `4.02` | 符合（推断） | `blockwise.mbt:139-141` → `Err(BertNotSupported)`，测试 `blockwise_wbtest.mbt:80`；到 `4.02` 的映射由 `server.mbt:586` 的统一 `bad_option()` 承担，没有端到端测试，属代码推断 |
 | 28 | 不做组播、LwM2M、转发代理、多上下文路由 | 符合 | 无 IGMP / 组播地址处理、无对象模型、无 `Proxy-Uri` 转发逻辑（`option.mbt:77-78` 只有常量）、`oscore` 为单 `SecurityContext` |
 | 29 | 只做 PSK，无证书 / DH / ECDHE，只一套套件，TLS 1.3 不降级 | 符合（后半为推断） | 套件常量仅 `record.mbt` 中一处；`handshake.mbt` 无证书与 ServerKeyExchange 签名分支；无 `supported_versions` 处理，因此 1.3 的 hello 只会按 1.2 协商，1.3-only 对端会在版本上失败——该行为无测试，属推断 |
 | 30 | 附录 C 的 C.6 未纳入，不按「全部通过」表述 | 符合 | `oscore_wbtest.mbt` 无 c.6 用例 |
@@ -571,8 +571,8 @@ bash tools/interop/libcoap.sh
 | 33 | 五类拒绝路径：载荷标记后无载荷、保留 TKL、版本不是 1、空消息带体、截断选项值 | 符合 | `wire_wbtest.mbt:125 / :136 / :146 / :156 / :175`，五个用例名与五类一一对应 |
 | 34 | `stream` 复用选项编码，只把长度与 TKL 合成首字节，去掉版本与 Message ID | 符合 | `stream.mbt` 帧编解码无版本与 Message ID 字段；`docs/demo.txt` 第 6 段注解 `no version, no message id` |
 | 35 | `tls` 排在链路末端，CoAP 的代码一行都不用为它改 | 符合 | `git show --stat 269b5d5`：改动只在 `packages/tls`、`packages/tcp`、`packages/udp`、`cmd/*interop`、`tools/interop`、CI；`wire` / `blockwise` / `observe` / `cache` / `server` / `client` / `stream` / `oscore` 零改动 |
-| 36 | Block1 跳号只信 NUM 与已收字节数；Block2 只认块自身偏移，ETag 变作废 | 符合 | `blockwise.mbt:267-271`（`offset != received` → `UnexpectedBlock`）；`collect.mbt:66-84`（`block.offset() != received`；ETag 不一致 → `RepresentationChanged`） |
-| 37 | 缓存只存 `2.05` 且 `Max-Age > 0`；`2.03` 只刷新时间不换载荷 | 符合 | `cache.mbt:130-147`（非 `2.05`、空体、`Max-Age <= 0` 一律不存）；`:176-204`（`2.03` 复制原载荷与 ETag，只改 `stored_at` 与 `max_age`） |
+| 36 | Block1 跳号只信 NUM 与已收字节数；Block2 只认块自身偏移，ETag 变作废 | 符合 | `blockwise.mbt:273-276`（`offset != received` → `UnexpectedBlock`）；`collect.mbt:66-84`（`block.offset() != received`；ETag 不一致 → `RepresentationChanged`） |
+| 37 | 缓存只存 `2.05` 且 `Max-Age > 0`；`2.03` 只刷新时间不换载荷 | 符合 | `cache.mbt:128-147`（非 `2.05`、空体、`Max-Age <= 0` 一律不存）；`:176-204`（`2.03` 复制原载荷与 ETag，只改 `stored_at` 与 `max_age`） |
 | 38 | `No-Response` 抑制响应本身，CON 仍回空 ACK | 符合 | `server.mbt:294-300`；测试 `server_wbtest.mbt` 中 No-Response 用例 |
 | 39 | 订阅比较式 + 128 秒豁免 | 符合 | `observe.mbt:56-74`：`next_time > previous_time + 128` 直接更新；否则 `v1 < v2 && v2 - v1 < MODULUS/2` 或 `v1 > v2 && v1 - v2 > MODULUS/2` |
 | 40 | TCP 上第一条非 CSM 判违规并 Abort | 符合 | `stream.mbt:415`；`docs/demo.txt` 第 8 段：`rejected: first message must be a CSM, got 0.01`、`7.05 Abort` |
@@ -614,7 +614,7 @@ bash tools/interop/libcoap.sh
 | # | 位置 | 原文 | 问题 | 处理 |
 |---|---|---|---|---|
 | ① | 申报书第 13 行 | 「191 次下载」 | 12-05 查询为 192，数字已漂移 | 改为「截至 2026-12-05 为 192 次下载」 |
-| ② | 申报书第 32 行、README 第 117 行 | 选项表「1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / 35 / 60」 | 漏 39（Proxy-Scheme），实际十四项 | 两处均补 39 并写明「十四项」 |
+| ② | 申报书第 32 行、README 第 117 行 | 选项表「1 / 3 / 4 / 5 / 7 / 8 / 11 / 12 / 14 / 15 / 17 / 35 / 60」 | 漏 39（Proxy-Scheme）；写成「十四项」时又漏了 20（Location-Query），实际**十五**项 | 当轮补 39；20 于 §十九 补入，计数改为十五 |
 | ③ | 申报书第 32 行、README 第 117 行 | 「57 个 `test` 块」 | 实为 57 个 `test` + 3 个 `async test` = 60 个测试块 | 两处均改为 60（并注明构成） |
 | ④ | 申报书差异表「响应缓存」行 | 「额外可缓存分块重组后的整表示」 | 无实现、无测试、无调用点 | 改为「Max-Age 新鲜度、`2.03` 只刷新时间、失败淘汰、按 peer 分键，另有 LRU 上限」 |
 | ⑤ | 申报书第 46 行 | 把 `Unresponsive` 列入返回值 | 它是 `Health` 枚举的状态，不是动作 | 改为「连接健康是另一类输出，`Health::Unresponsive` 表示 Ping 超时」 |
@@ -737,7 +737,7 @@ bash tools/interop/libcoap.sh
 
 ### 14.2 §十一 的两条随之退休
 
-§十一 的 ②（其选项表漏计 39，实为十四项）与 ③（57 个 `test` 块，实为 60）都是在核对「申报书对其源码的陈述」时产生的。申报书不再陈述其源码细节，这两条所针对的文本已不存在；§十一 保留为当时的记录，不再作为现行文本的依据。§6.1 同样降级为备查，标题与引言已改写。
+§十一 的 ②（其选项表漏计 39 与 20，实为十五项；当轮写作十四，§十九 更正）与 ③（57 个 `test` 块，实为 60）都是在核对「申报书对其源码的陈述」时产生的。申报书不再陈述其源码细节，这两条所针对的文本已不存在；§十一 保留为当时的记录，不再作为现行文本的依据。§6.1 同样降级为备查，标题与引言已改写。
 
 ### 14.3 一致性
 
@@ -887,7 +887,7 @@ bash tools/interop/libcoap.sh
 
 ### 17.6 行号引用随注释下移
 
-§四 与 §十五 用 `文件:行号` 定位向量。三份测试文件头部后来各加了 §6.d 通知（+15、+26、+25 行），原先记的行号全部失效：`oscore_wbtest.mbt` 的 c.1 从 33 行移到 48 行，`crypto_wbtest.mbt` 的 4231 用例从 41–64 移到 67–90、5869 用例从 67–81 移到 93–107。已按当前文件重算并改写。库文件（`server.mbt`、`option.mbt`、`stream.mbt`、`observe.mbt`、`context.mbt` 等）没有增删注释，引用未变，本轮抽查 `server.mbt:531`、`blockwise.mbt:139-141`、`stream.mbt:281/319/414-415`、`context.mbt:65/71/183-201` 均仍指向所述代码。
+§四 与 §十五 用 `文件:行号` 定位向量。三份测试文件头部后来各加了 §6.d 通知（+15、+26、+25 行），原先记的行号全部失效：`oscore_wbtest.mbt` 的 c.1 从 33 行移到 48 行，`crypto_wbtest.mbt` 的 4231 用例从 41–64 移到 67–90、5869 用例从 67–81 移到 93–107。已按当前文件重算并改写。库文件（`server.mbt`、`option.mbt`、`stream.mbt`、`observe.mbt`、`context.mbt` 等）没有增删注释，引用未变，本轮抽查 `server.mbt:533-535`、`blockwise.mbt:139-141`、`stream.mbt:281/319/414-415`、`context.mbt:65/71/183-201` 均仍指向所述代码。
 
 ### 17.7 验证
 
@@ -970,3 +970,144 @@ RFC 8613 附录 C 有 C.1–C.8 八组向量，声明文件的表列 C.1–C.5�
 | 同步 | `cmp` 确认两份 README、两份申报书逐字节相同 |
 | 未改动 | 测试断言、库代码、向量值——本轮没有任何 .mbt 的代码行变化，只有注释 |
 | CI | 提交 `826a3da` 与 `6796b85`（后者只改本段措辞）的 run `48041677412` 全绿：`License notices are present`（1 条 `test -f` + 23 条 grep）、`README.md must mirror README.mbt.md`、三后端与 native 测试、四组互通均通过 |
+
+## 十九、第三次逐项核对：以当前 HEAD 重跑六十二项（2026-12-08，HEAD `4e96324`）
+
+§十一 的核对停在 `3a7d8cc`。此后仓库推进了十几个提交（许可通知、几轮文档更正），行号、计数、CI 步骤都可能漂移。这一节不重读旧结论，而是按两种查法重来：
+
+- **代码类**：逐项把「文件:行号」打开，看那一行是否仍是所述代码；
+- **运行类**：在干净检出（`%TEMP%/coap-clean`，无 `_build`、无 `.mooncakes`）上重跑三后端、demo 与统计，并对齐 CI 的本次 run。
+
+**结论：62 项里 59 项符合、3 项属于文档问题（本轮全部改掉），功能缺口 0 项。** 另发现五处 `文件:行号` 已失效、一处对对照实现的计数少算一项——都改在文档里，代码一行未动。
+
+### 19.1 两个环境的实际记录
+
+**环境 A：Windows 11 本机**，moon `0.1.20261126 (ccd306a)`、node `v22.23.4`、Python `3.13.14`，`cc` / `gcc` / `clang` 均不在 PATH。
+
+| 步骤 | 实测输出 |
+|---|---|
+| `git clone` 到 `%TEMP%/coap-clean` | HEAD `4e96324`，无 `_build`、无 `.mooncakes`（`gitignore` 生效） |
+| `moon check --deny-warn`（干净检出） | `ran 46 tasks, now up to date`，0 警告，退出码 0 |
+| `moon fmt --check`（干净检出） | `ran 79 tasks`，退出码 0 |
+| `moon test` / `--target wasm-gc` / `--target js` | 三后端各 `Total tests: 161, passed: 161, failed: 0` |
+| `moon run cmd/demo`（三后端各一次） | 每次 85 行，与 `docs/demo.txt` `diff` 为空 |
+| 干净检出的 `git status --short` | 空——`pkg.generated.mbti` 无漂移 |
+| `moon test --target native` | 失败：`Failed to set C compiler when compiling runtime` / `no system C compiler found; tried cc, gcc, clang` |
+| `moon view sujy123456/mooncoap` | `Published: 2026-10-04T13:06:37Z`、`Downloads: 192`，与申报书一致 |
+| `count_lines.py` | 库 37 文件 10786 行（有效 7447）、测试 18 文件 3978 行、演示与驱动 5 文件 1178 行；合计 15942 / 有效 11624 |
+
+**环境 B：GitHub Actions `ubuntu-latest`**，run `48042198407`（`head_sha` = `4e96324`，`completed / success`，31 个步骤全绿）。与本申报书相关的步骤逐条通过：`Test (native, including the real socket tests)`、`Run the demo`、`Run the socket demo`、`Interop, direction A/B`、`Interop with OpenSSL over TLS`、`over DTLS`、`Interop with libcoap over UDP and DTLS`。native 的具体条数在日志里，本地无法打开该 run 的日志正文（GitHub 日志接口返回 401），因此 173 这个数由本地计数给出：`packages/**` 172 个测试块 + 根包 1 项（`README.mbt.md` 的示例），与 run `47520356570` 记录的 `Total tests: 173` 一致。
+
+### 19.2 逐项核对（编号与 §11.2 相同）
+
+判断列中「符合（推断）」表示没有直接运行记录，依据是代码路径；「已修正」表示本轮发现文档与事实不符并已改。
+
+**A. 生态定位与差异表**
+
+| # | 申报书声明 | 判断 | 本轮证据（2026-12-08 复核） |
+|---|---|---|---|
+| 1 | mooncoap 0.1.1、2026-10-04 发布、192 次下载 | 符合 | `moon view` 今日仍为 `Published: 2026-10-04T13:06:37Z`、`Downloads: 192` |
+| 2 | 对方不支持分块 / 订阅 / TCP / OSCORE / DTLS | 符合 | 克隆 HEAD `2668648`：`docs/PROTOCOL_MATRIX.md:21-22`；非测试代码 grep `block1`/`block2`/`csm`/`pong`/`aes`/`hmac`/`hkdf`/`dtls`/`oscore` 各 0 命中 |
+| 3 | 对方选项表登记的编号数 | **已修正（计数）** | `options.mbt:59-78` 实际 **15** 项：1/3/4/5/7/8/11/12/14/15/17/**20**/35/**39**/60。§十一 写「十四项」漏了 20（Location-Query）；申报书已不含此表（§十四），记录随之更正 |
+| 4 | 对方 60 个测试块 | 符合 | `test "` 57 个 + `async test "` 3 个 = 60 |
+| 5 | 对方 `preferred_target = "native"`、依赖 async | 符合 | `moon.mod:13`、`:19-21` |
+| 6 | 对方为单包 + `udp/` 子包 | 符合 | 根目录 47 个 `.mbt` + `udp/` + `cmd/` + `examples/` |
+| 7 | 规范范围 7252/6690/7959/7641/8323/8613/7967/5246/6347 | 符合 | `packages/` 逐包对应：`wire`、`blockwise`、`observe`、`stream`+`tcp`、`oscore`+`crypto`、`server`、`tls` |
+| 8 | 分块四件事 | 符合 | `server.mbt:540-545`（Size1 超限回 4.13 并带可接受 Size1）、`:566-585`（4.08 带期望块号）、`blockwise.mbt:139-141`（SZX 7 拒绝） |
+| 9 | 订阅表、回绕 + 128 秒、两种取消 | 符合 | `observe.mbt:22`（`FRESHNESS_WINDOW = 128`）、`:56-74`（比较式）；`client.mbt:392-406`（RST）、`:414-433`（`Observe: 1`） |
+| 10 | TCP 三段长度、CSM 首帧、Ping/Pong、Release/Abort | 符合 | `stream.mbt:14/18/22`（13/269/65805）、`:224-248`（Ping/Pong/Release/Abort 构造）、`:414-417`（首帧非 CSM → 违规）；`docs/demo.txt` 第 6–8 段 |
+| 11 | OSCORE + 自带密码学 + 附录 C 七组 | 符合 | `crypto/`（`sha256.mbt`、`hmac.mbt`、`aes.mbt`、`ccm.mbt`）、`oscore/`；`oscore_wbtest.mbt:48/63/78/135/151/179/213/240` 覆盖 C.1–C.5、C.7、C.8 |
+| 12 | `udp` / `tcp` 端点，核心 sans-IO，三后端照常构建 | 符合 | 两个包是唯一 `supported_targets = "native"` 的包；其余三后端 161 全通过 |
+| 13 | 响应缓存：LRU + Max-Age + `2.03` 重验证 | 符合 | `cache.mbt:128-147`（只存 2.05、非空体、`Max-Age > 0`）、`:176-204`（2.03 只改 `stored_at`/`max_age`）、`:93-107`（capacity，默认 8）、`:236` 起（失败淘汰） |
+| 14 | `Accept` 不符回 `4.06` | 符合 | `server.mbt:514-526`：`OPT_ACCEPT` 与声明格式比对，不符 `not_acceptable()` |
+| 15 | `No-Response` 位图，CON 仍回空 ACK | 符合 | `server.mbt:364-380`（`1 << (class_ - 1)`）、`:294-306`（抑制时 CON 回空 ACK） |
+| 16 | 大表示订阅：首块 + Block2 + Size2 + ETag | 符合 | `server.mbt:835`/`:906`（Size2 与首块）、`collect.mbt:72-84`（ETag 变化即失败）；`docs/demo.txt` 第 11 段 `size2=6144`、6 块重组 |
+| 17 | TLS 1.2 / DTLS 1.2，PSK + 单套件，自实现 PRF、密钥块、AEAD、Cookie、重传 | 符合 | `packages/tls/`：`prf.mbt:33`（`prf`）、`record.mbt`（AEAD 记录）、`handshake.mbt`、`session.mbt`、`dtls.mbt`（`cookie_for:127`、flight `:158-160`） |
+| 18 | 外部互通四组 | 符合 | `docs/interop.txt`（aiocoap 两方向）、`docs/interop-secure.txt`（OpenSSL 两方向 + DTLS 一端、libcoap 四方向）；CI run `48042198407` 的 5 个互通步骤全绿 |
+| 19 | 五块主体 | 符合 | `blockwise` / `observe` / `tcp` / `oscore` / `tls` 五个包均在 `packages/` |
+
+**B. 交付范围与边界**
+
+| # | 申报书声明 | 判断 | 本轮证据 |
+|---|---|---|---|
+| 20 | 交付 12 个包 | 符合 | `ls packages`：blockwise cache client crypto observe oscore server stream tcp tls udp wire |
+| 21 | 验收会话 11 段 | 符合 | `docs/demo.txt` 的 11 个 `=== n.` 与申报书同序；三后端实跑 85 行逐字节一致 |
+| 22 | `cmd/udp-demo`：一次 GET + 24 块 + 数据报计数 | 符合 | `docs/demo-udp.txt`：`2.05 21.5 C`、256 字节 × 24、`reassembled 6144 bytes … true`、`datagrams received 25 / answered 25`；本机无 native，由 CI 步骤 `Run the socket demo` 归一端口后比对 |
+| 23 | `cmd/tcp-interop` 两方向各 GET + POST | 符合 | `docs/interop.txt`：我方 `GET -> 2.05` / `POST -> 2.04`，aiocoap `GET -> 2.05 Content` / `POST -> 2.04 Changed` |
+| 24 | `cmd/secure-interop` 与 OpenSSL 双向 | 符合 | `docs/interop-secure.txt`：方向 A `received 'tneilc tibnoom morf olleh'`、方向 B `s_client received: 'hello from moonbit server'`，DTLS 同向 |
+| 25 | `cmd/udp-interop` 与 libcoap 明文与 `coaps://` 各双向 | 符合 | 同文件四个方向；方向 C 记录 `1 handshake(s), 5 datagrams, answered 1` |
+| 26 | 不做 CoAP over WebSockets | 符合 | `grep -ri websocket packages cmd tools` 0 命中 |
+| 27 | BERT（SZX 7）回 `4.02` | 符合（推断） | `blockwise.mbt:139-141` → `Err(BertNotSupported)`；`server.mbt:586` 把 Block 解析失败统一映射为 `bad_option()`（4.02）。无端到端用例，属代码推断 |
+| 28 | 不做组播、LwM2M、转发代理、多上下文 | 符合 | 无组播地址处理、无对象模型；`option.mbt:78` 只有 `OPT_PROXY_URI` 常量，无转发逻辑；`oscore` 为单 `SecurityContext` |
+| 29 | 只做 PSK，无证书 / DH / ECDHE，单套件，1.3 不降级 | 符合（后半推断） | `session.mbt:450-454`、`dtls.mbt:650-654` 只解析 PSK identity hint，无证书与签名分支；套件常量仅 `SUITE_PSK_AES_128_CCM_8` 一处定义。1.3 的 hello 无专门处理，无测试，属推断 |
+| 30 | C.6 未纳入 | 符合 | `oscore_wbtest.mbt` 无 `c.6` 用例；§18.7 已写明「未复制、未声称」 |
+| 31 | 12 包职责与代码一致 | 符合 | `udp`：`{client,server,dtls}_endpoint.mbt`；`tcp`：`{client,server,tls,endpoint}.mbt`；`tls`：prf/record/handshake/session/dtls 五文件 |
+
+**C. 实现路径、不变量与 sans-IO**
+
+| # | 申报书声明 | 判断 | 本轮证据 |
+|---|---|---|---|
+| 32 | 选项 13/14 转义，边界 12/13、268/269 | 符合 | `option.mbt:295-303`：`v < 13` 直取、`v < 269` → `(13,1,v-13)`、否则 `(14,2,v-269)`；解码侧 `:262`/`:277`；测试 `wire_wbtest.mbt:95`、`:103` |
+| 33 | 五类拒绝路径 | 符合 | `wire_wbtest.mbt:125`（载荷标记后无载荷）、`:136`（保留 TKL）、`:146`（版本不是 1）、`:156`（空消息带体）、`:175`（截断选项值） |
+| 34 | `stream` 复用选项编码，去掉版本与 Message ID | 符合 | `stream.mbt` 帧首字节为 `Len|TKL`，无 version / message id 字段；`docs/demo.txt` 第 6 段注解 |
+| 35 | `tls` 在链路末端，CoAP 代码未改 | 符合（历史提交） | `git show --stat 269b5d5`：只动 `packages/tls`、`udp`、`tcp`、`cmd/*interop`、`tools/interop`、CI |
+| 36 | Block1 只信 NUM 与已收字节；Block2 只认偏移、ETag 变作废 | 符合 | `blockwise.mbt:273-276`（`offset != received`）；`collect.mbt:66-71`（偏移）、`:72-84`（ETag → `RepresentationChanged`） |
+| 37 | 缓存只存 `2.05` 且 `Max-Age > 0`；`2.03` 只刷新时间 | 符合 | `cache.mbt:135-144`、`:180-204` |
+| 38 | `No-Response` 抑制响应本身，CON 回空 ACK | 符合 | `server.mbt:294-306`；测试 `server_wbtest.mbt` 的 No-Response 用例 |
+| 39 | 订阅比较式 + 128 秒豁免 | 符合 | `observe.mbt:56-74`：`next_time > previous_time + FRESHNESS_WINDOW`；`v1 < v2 && v2 - v1 < MODULUS/2`；`v1 > v2 && v1 - v2 > MODULUS/2` |
+| 40 | 首帧非 CSM 判违规并 Abort | 符合 | `stream.mbt:414-417`；`docs/demo.txt` 第 8 段 `first message must be a CSM, got 0.01` |
+| 41 | OSCORE 标签 `"Key"` / `"IV"`；nonce 右对齐 | 符合 | `context.mbt:65`/`:71`/`:77`（派生标签）、`:183-201`（`id_start = n - 5 - id_len`、`pad[n - piv_len + i]`） |
+| 42 | DTLS 写 `0xFEFD`，TLS 写 `0x0303` | 符合 | `record.mbt:53`/`:57`；`dtls.mbt:307`；`session.mbt:129` |
+| 43 | 每条 DTLS 记录恰好一条消息 | 符合 | `dtls.mbt:269`（`app_messages`）；`dtls_endpoint.mbt:196-203`（逐条交给 `handle_wire`，不拼接） |
+| 44 | 核心 sans-IO（不打开套接字、不持有时钟） | 符合 | 十个核心包的 `moon.pkg` 无 `moonbitlang/async` / `socket` / `fs` / `process` 引用（grep 0 命中） |
+| 45 | 返回值 `Retransmit`/`TimedOut`/`Send`/`ProtocolViolation`；`Unresponsive` 属 `Health` | 符合 | `client.mbt:210-217`（`ClientAction` 三值）、`stream.mbt:281`（`Health::Unresponsive`）、`:319`（`ProtocolViolation`） |
+
+**D. 数字、记录与维护**
+
+| # | 申报书声明 | 判断 | 本轮证据 |
+|---|---|---|---|
+| 46 | 12 包、173 测试、161 三后端、12 native（5 UDP / 7 TCP，2 TLS / 2 DTLS） | 符合 | 测试块 172（`packages/**`）+ 根包 1 = 173；`tcp` 5 + `tls_endpoint` 2、`udp` 3 + `dtls` 2；三后端各 161 |
+| 47 | 15942 行（库 10786 / 驱动 1178 / 测试 3978） | 符合 | `count_lines.py` 今日输出逐项相同 |
+| 48 | 有效 11624 行，库 7447 | 符合 | 同脚本（排除空行与 `//` 行） |
+| 49 | CI 覆盖 fmt、两次 check、三后端、native、两个 demo、四组互通 | 符合 | `ci.yml` 27 个命名步骤；run `48042198407` 31 步全绿 |
+| 50 | 四份记录 | 符合 | `docs/demo.txt`（本次三后端复现）、`demo-udp.txt`（CI 归一比对）、`interop.txt`、`interop-secure.txt` 均在库 |
+| 51 | README 快速开始被 `moon test` 执行 | 符合 | 根 `moon.pkg` 用 `for "test"` 导入 `server`/`wire`，`README.mbt.md` 作为黑盒测试编译；173 里的根包 1 项 |
+| 52 | 有测试钉死请求/响应字节 | 符合 | `server_wbtest.mbt:527`（`4401000700000007b7…`）、`:533`（`644500070000000744…`） |
+| 53 | `@SECLEVEL=0` 是测试配置 | 符合 | `tools/interop/openssl-seclevel0.cnf:23`、`openssl_tls.sh:24`、`openssl_dtls.sh:25` |
+| 54 | 真实设备、证书/DH、1.3、LwM2M 未做 | 符合 | `packages/crypto` 只有对称原语；无证书解析、无 DH/ECDHE、无 1.3 密钥调度 |
+| 55 | native 以 CI 为准；Windows 只支持 MSVC | 符合 | 本机 `moon test --target native` 报 `no system C compiler found`；`.mooncakes/moonbitlang/async/.../thread_pool.c:23` 写着 `#error "Currently only MSVC is supported on Windows"` |
+| 56 | Apache-2.0、原创 | 符合（原创为推断） | `LICENSE` 为 Apache 2.0 全文、`moon.mod:9` `license = "Apache-2.0"`；原创只能由提交历史与无第三方代码佐证 |
+
+**E. 运行验证**
+
+| # | 验证项 | 判断 | 本轮结果 |
+|---|---|---|---|
+| 57 | 干净检出能否自足构建 | 符合 | `%TEMP%/coap-clean`（HEAD `4e96324`，无 `_build`/`.mooncakes`）：`check` 46 tasks、`fmt` 79 tasks、三后端 161、demo 85 行一致、`git status` 空 |
+| 58 | 三后端在 Windows 上是否与 Linux 同数 | 符合 | 本机 161×3；CI 同数 |
+| 59 | 缺工具链是否如实失败 | 符合 | `no system C compiler found; tried cc, gcc, clang`，非 0 退出 |
+| 60 | demo 输出是否与记录一致 | 符合 | wasm / wasm-gc / js 三次运行均与 `docs/demo.txt` `diff` 为空 |
+| 61 | Linux 上 native 与真实 socket | 符合 | run `48042198407` 的 `Test (native…)`、`Run the socket demo` 两步 success；173 由本地计数给出 |
+| 62 | 互通每次推送重跑并断言 | 符合（措辞已收紧） | 四个脚本均 `set -euo pipefail` 并断言载荷与状态码（`openssl_tls.sh:45/64/69`、`openssl_dtls.sh:46/51`、`libcoap.sh:70/87/107`）。握手计数是 `cmd/udp-interop` 的**打印值**，脚本未断言；申报书原写「断言…握手计数」不准确，已改 |
+
+### 19.3 本轮改动（全部在文档与 CI，无代码改动）
+
+| 项 | 问题 | 处理 |
+|---|---|---|
+| ① | 申报书称互通「断言状态码、载荷与握手计数」，而脚本只断言前两者，握手计数是打印值 | `docs/proposal.md` 改为「断言状态码与载荷，记录里另打印握手与数据报计数」，与桌面副本同步 |
+| ② | CI 的 `pip install aiocoap` 未锁版本，而 `docs/interop.txt` 写死对端 0.4.17——对端升级后仍会「通过」，记录与实测脱节 | `ci.yml` 改为 `aiocoap==0.4.17`，并用 `importlib.metadata` 打印安装到的版本（已在本地确认 0.4.17 的 wheel 可下载安装）；libcoap 本就锁 `v4.3.4`，OpenSSL 取 runner 自带、脚本把 `openssl version` 写进记录 |
+| ③ | 对对照实现选项表记作「十四项」，实为十五项（漏 20 Location-Query） | `docs/audit.md` §6.1、§11.2 #3、§11.3 ②、§14 的对应句一并更正 |
+| ④ | 五处 `文件:行号` 失效 | `server.mbt:481` → `:586`（3 处）、`server.mbt:531` → `:533-535`、`blockwise.mbt:267-271` → `:273-276`（2 处）、`blockwise.mbt:254` → `:260-262`、`cache.mbt:130-147` → `:128-147` |
+
+### 19.4 仍属推断的三项（不作已验证声称）
+
+| 项 | 为什么是推断 |
+|---|---|
+| BERT 的 `4.02` 响应 | 解码侧拒绝有单元测试，但「服务端把 `BertNotSupported` 变成 4.02」只有代码路径，没有端到端用例 |
+| TLS 1.3 对端不降级 | 没有 1.3 的 hello 用例；结论来自「无 `supported_versions` 处理」这一代码事实 |
+| 原创、非移植 | 只能由提交历史（逐步构建）与「无第三方源码」佐证，无法机械证明 |
+
+### 19.5 与 §十一 的差别
+
+功能与代码结论完全一致（62 项判断未变），差别只有三处文档问题（①②③）与行号同步（④）。之所以还要写这一节：§十一 的数处引用在后续提交里已经指偏，如果评审按 §十一 去点行号，会点到无关的行——这比结论对错更容易被当成不严谨。
+
+本节改动后需重跑 CI：`aiocoap==0.4.17` 是否装得上、五个互通步骤是否仍全绿，以新 run 为准。

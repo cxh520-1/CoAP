@@ -145,8 +145,11 @@ jobs:
         run: |
           # aiocoap is the peer in the interoperability step; it is the only
           # dependency of this repository that is not built from source here.
-          python3 -m pip install --quiet aiocoap
-          python3 -c "import aiocoap; print('aiocoap', aiocoap.__file__)"
+          # The version is pinned because docs/interop.txt names the peer that
+          # produced the transcript: an unpinned install would keep passing
+          # against a peer the record never mentions.
+          python3 -m pip install --quiet 'aiocoap==0.4.17'
+          python3 -c "import importlib.metadata as m; print('aiocoap', m.version('aiocoap'))"
 
       - name: Build the interop program
         run: moon build --target native cmd/tcp-interop
