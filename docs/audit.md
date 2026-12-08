@@ -408,7 +408,7 @@ moon run cmd/demo               # 期望 9 段，与 docs/demo.txt 逐行一致
 | 组件 | 职责 | 位置 |
 |---|---|---|
 | `prf` | TLS 1.2 的 P_hash PRF、密钥块切分、Finished 校验值 | `packages/tls/prf.mbt` |
-| `record` | 记录层：AEAD 保护与解保护，AAD = `seq ‖ type ‖ version ‖ length`，13 字节 nonce = 4 salt + 8 explicit | `packages/tls/record.mbt` |
+| `record` | 记录层：AEAD 保护与解保护，AAD = `seq ‖ type ‖ version ‖ length`，12 字节 nonce = 4 salt + 8 explicit | `packages/tls/record.mbt` |
 | `handshake` | hello / ClientKeyExchange / Finished 的编码与解析；扩展（EMS、renegotiation_info） | `packages/tls/handshake.mbt` |
 | `session` | TLS 1.2 状态机：hello、密钥导出、Finished 校验、应用数据 | `packages/tls/session.mbt` |
 | `dtls` | DTLS 1.2：13 字节记录头、12 字节握手头、`HelloVerifyRequest` Cookie、flight 重传、32 位重放窗口 | `packages/tls/dtls.mbt` |
@@ -756,7 +756,7 @@ bash tools/interop/libcoap.sh
 |---|---|---|---|
 | 1 | `crypto_wbtest.mbt` 复制 RFC 5869 A.1 整组输入与 PRK/OKM，却无 2010 IETF 版权 / BSD 通知 | 该文件 67–81 行：IKM 22 字节 `0x0b`、salt、info、L=42、PRK、OKM，与 A.1 逐值相同；文件头当时无任何 IETF 通知 | **不符合** |
 | 2 | 声明文件只覆盖 RFC 8613 的 2019 材料，并在 Scope 明确排除 RFC 5869 | `THIRD-PARTY-NOTICES.md` 旧版 Scope：「the provision was introduced … in 2015 … not licensed code」 | **不符合** |
-| 3 | TLP 4 §4.b / §4.e 与 Code Components 3.0（含 tables of values）当时已要求保留通知 | 见 15.2 的三条核对；上一轮「2015 才引入」的说法是错的 | **不符合（我方错误）** |
+| 3 | TLP 4 §4.b / §4.e 与 Code Components 3.0（含 tables of values）当时已要求保留通知 | 见 15.2 的三条核对；上一轮「2015 才引入」的说法是错的。按 TLP 4.0 原文，许可在 §4.c、§4.e 是通知、§4.b 只界定 Code Component（见 §十七） | **不符合（我方错误）** |
 | 4 | RFC 4231 用例未保留 2005 版权及适用通知 | 该文件 41–64 行：case 2 与 case 6 的 key/data/MAC 与 RFC 4231 §4.3、§4.7 逐字相同；当时无 2005 版权行 | **不符合** |
 
 结论：四条都成立，且第 3 条推翻的是上一轮自己写下的依据。上一轮只说 RFC 8613，是因为当时只查了「文档正文有没有 Code Components 那句话」，没有查 Trust 对 Code Components 的定义本身。
@@ -770,13 +770,15 @@ bash tools/interop/libcoap.sh
 | Code Components 3.0（2009-04-23 生效）把 **tables of values** 与 ABNF、ASN.1、MIB、TLS 表述语法、XML、程序代码、YANG、JSON、CBOR 并列为 Code Component | `trustee.ietf.org/documents/trust-legal-provisions/code-components-list-3/` |
 | RFC 4231（2005-02）只有 Full Copyright Statement：`Copyright (C) The Internet Society (2005).` + 「subject to … BCP 78」+ AS IS 段；全文没有 Code Components 一词，也没有 BSD 正文 | RFC 4231 首页与文末（`rfc-editor.org/rfc/rfc4231.txt`） |
 
-因此 RFC 5869 走「文档自带的 Code Components 条款 → TLP 4 §4.b 授权 / §4.e 通知」；RFC 4231 走「它自己印的 2005 版权与 BCP 78 声明」，并额外叠加同一套 Revised BSD 条件，使两种读者（认为 BCP 78 单独适用者、认为 Trust 现行条款适用者）都能在文件里找到通知与条件。
+因此 RFC 5869 走「文档自带的 Code Components 条款 → TLP 4.0 §4.c 授权 / §4.e 通知」；RFC 4231 走「它自己印的 2005 版权与 BCP 78 声明」，并额外叠加同一套 Revised BSD 条件，使两种读者（认为 BCP 78 单独适用者、认为 Trust 现行条款适用者）都能在文件里找到通知与条件。
+
+更正（§十七）：本节初稿把授权写成「§4.b」。查 TLP 4.0 原文（`trustee.ietf.org/wp-content/uploads/IETF-TLP-4.pdf`）后，§4.b 是 *Identification*——只说明哪些文本算 Code Component；许可正文与授权在 **§4.c**，通知在 §4.e。驳回原文写作「§4.b/§4.e」，按原文保留，但本文的推理以 §4.c 为准。
 
 ### 15.3 整改
 
 | 动作 | 位置 | 内容 |
 |---|---|---|
-| 声明文件重写 | `THIRD-PARTY-NOTICES.md` | 表头列出三组材料（8613 / 5869 / 4231）与各自复制的范围；三份文档各自的版权行逐字保留（2019「authors of the code」、2010「document authors」、2005「The Internet Society」）；TLP 4.0 的生效与废止日期、4.b/4.e 的对应、Code Components 3.0 的 tables of values 条目各写明；条件与免责声明只留一份，注明三行版权分属三份文档 |
+| 声明文件重写 | `THIRD-PARTY-NOTICES.md` | 表头列出三组材料（8613 / 5869 / 4231）与各自复制的范围；三份文档各自的版权行逐字保留（2019「authors of the code」、2010「document authors」、2005「The Internet Society」）；TLP 4.0 的生效与废止日期、4.c 授权 / 4.e 通知的对应、Code Components 3.0 的 tables of values 条目各写明；条件与免责声明只留一份，注明三行版权分属三份文档 |
 | 源文件通知 | `packages/crypto/crypto_wbtest.mbt` 头部 | 与 `oscore_wbtest.mbt` 同构：TLP 5 §6.d 通知（2010 版权行）+ RFC 4231 的 2005 版权行与 BCP 78 说明 + 指向声明文件 |
 | Scope 重写 | 同上 | 删去「2015 才引入」的错误依据；逐条列出**未**复制的四类：本实现自编码的 RFC 7252 报文字节、RFC 8323 图 5 的三字节帧（本编码器输出，§十六 起改归 RFC 8323 通知）、NIST FIPS 197 / 180-4 的向量（美国政府作品，无版权）、本地用 Python 计算的 TLS 1.2 PRF 与密钥块向量 |
 | README | 「许可」一节 | 由「一处例外」改为三行表（文件 / 来源 / 复制内容）+ Code Components 定义 + TLP 4.0 与 4231 的处理方式 |
@@ -784,7 +786,7 @@ bash tools/interop/libcoap.sh
 | 声明文件补记 | `THIRD-PARTY-NOTICES.md` + README | 复查发现 `cmd/demo/main.mbt` 也以 RFC 8613 C.1 的主密钥与盐作输入，补进声明表与 README 表，并写明输入来自文档、其后打印的字节是自算 |
 | CI | `License notices are present` | 增加断言：2010 版权行、2005 版权行、`Code Components 3.0`、`TLP 4.0`、`crypto_wbtest.mbt` 内含 RFC 5869 与 RFC 4231 |
 
-范围判断：不删向量（删掉就失去「与规范逐值一致」的证据），不申请替代授权（TLP 4 §4.b 与 RFC 4231 自带的 BCP 78 声明都不需要另行请求），不改 Apache-2.0 主许可。
+范围判断：不删向量（删掉就失去「与规范逐值一致」的证据），不申请替代授权（TLP 4.0 §4.c 与 RFC 4231 自带的 BCP 78 声明都不需要另行请求），不改 Apache-2.0 主许可。
 
 ### 15.4 验证
 
@@ -810,7 +812,7 @@ bash tools/interop/libcoap.sh
 | 2018-02 在效的是 TLP 5.0（2015-03-25 生效）：§4.c 为 Revised BSD 许可正文、§4.e 允许「全文」或「§6.d 图例」择一、§4.d 为署名请求 | `trustee.ietf.org/documents/trust-legal-provisions/tlp-5/`（本轮抓取，逐条核对节号） |
 | 图 5 把消息写成字节序列，属 **tables of values**，按 Code Components 3.0 是 Code Component | `code-components-list-3/`，与 §15.2 同一条 |
 
-与 RFC 5869 的差别只在 TLP 版本：5869（2010）适用 TLP 4.0 的 §4.b / §4.e，8323（2018）适用 TLP 5.0 的 §4.c / §4.e。两版 §4.e 都是通知条款，所以两份文档正文里印的「Section 4.e」指的都是同一件事。
+与 RFC 5869 的差别只在适用的版本：5869（2010）适用 TLP 4.0，8323（2018）适用 TLP 5.0；两版小节编号相同——§4.c 许可、§4.e 通知、§6.d 图例——文档正文里印的「Section 4.e」在两版下都指向通知条款。（§十六 初稿写的是「5869 适用 §4.b / §4.e，8323 适用 §4.c / §4.e」，前半句有误，见 §十七。）
 
 ### 16.3 整改
 
@@ -832,5 +834,61 @@ bash tools/interop/libcoap.sh
 | 本地 `moon check --deny-warn` | 通过 |
 | 本地 `moon test`（wasm） | 161/161，与整改前同数（只增注释） |
 | 指标 | 总行数 15917 → 15942、测试文件 3953 → 3978，全部是 §6.d 通知的 25 行注释；有效代码 11624 不变；申报书同步改为 15942 / 3978 |
-| 残留检查 | 全仓库不再有「RFC 8323 图 5 … 未复制」的表述；三份通知的版权行与三份文档逐字比对一致 |
+| 残留检查 | 全仓库不再有「RFC 8323 图 5 … 未复制」的表述；三份通知里的四个版权行与四份文档逐字比对一致 |
 | CI | 提交 `7facc35` 的 run `48034877926` 全绿：`License notices are present`（1 条 `test -f` + 18 条 grep）、`README.md must mirror README.mbt.md`、native 测试与四组互通均通过 |
+
+## 十七、交付前自查：五处事实错误（2026-12-08）
+
+§十六 写完后又按「评审会怎么查」把声明文件逐句对着原文核了一遍，发现五处写错的地方。都不影响代码，但都会让懂行的评审当场退回，所以逐条改掉并记在这里。
+
+### 17.1 TLP 4.0 的节号写反了
+
+§十六（以及 §十五 的 15.2/15.3）把授权写成「TLP 4 §4.b」。抓 TLP 4.0 的 PDF（`trustee.ietf.org/wp-content/uploads/IETF-TLP-4.pdf`，Effective Date: December 28, 2009）解压文本流后逐节核对：
+
+| 节 | 标题 | 内容 |
+|---|---|---|
+| 4.a | Definition | 什么叫 Code Component，指向 Code Components 清单 |
+| 4.b | **Identification** | 只说明「哪些文本算 Code Component」，不含任何授权 |
+| 4.c | **License** | Simplified BSD 正文与授权，三项条件与免责声明都在这一节 |
+| 4.d | Attribution | 请求署名（"This code was derived from IETF RFC …"） |
+| 4.e | **BSD License Text** | 履行再分发条件的两种方式：全文，或 §6.d 图例 |
+
+也就是说 TLP 4.0 与 TLP 5.0 的 §4 结构**完全相同**，5.0 只把 "Simplified" 更名为 "Revised"，没有搬动节号。上一版写「5.0 把许可移到 §4.c」是把 4.0 当成了 3.0（TLP 3.0 的 §4.c 也是许可，但 §4 只到 4.d）。改正后的表述统一为：§4.c 授权、§4.e 通知、§6.d 图例，两版一致。
+
+评委驳回原文写的是「TLP 4 §4.b/4.e」，该句作为原文保留在 §15.1 与 §15.3，不改写；本文的推理按 §4.c 走。
+
+### 17.2 图 5 的描述写错了
+
+§十六 把图 5 写成「a Non-confirmable message, code 2.03, a one octet payload」。原文（`rfc8323.txt` 第 567–581 行）是：
+
+> For example, a CoAP message just containing a 2.03 code with the Token 7f and no options or payload is encoded as shown in Figure 5.
+
+三个字节的分工是 Len = 0（与 TKL = 1 合成 `0x01`）、Code = 2.03（`0x43`）、Token = `7f`。**没有载荷**，第三个字节是 Token；TCP 帧也没有 Type 字段，"Non-confirmable" 是 UDP 报文的概念，写在 TCP 帧上会自相矛盾。已改为「Len 0、TKL 1、code 2.03、token `7f`、无选项无载荷」，并加一句说明测试里传的 `Non` 只填内部字段、不进入这三个字节。
+
+### 17.3 三个日期错了
+
+| 位置 | 原值 | 实际 | 依据 |
+|---|---|---|---|
+| `THIRD-PARTY-NOTICES.md` 表头两行 | RFC 8613, June 2019 | **July 2019** | `rfc8613.txt` 页眉 `July 2019` |
+| `README` 标准依据表 | RFC 7641 2015-10 | **2015-09** | `rfc7641.txt` 页眉 `September 2015` |
+| `README` 标准依据表 | RFC 8323 2017-10 | **2018-02** | `rfc8323.txt` 页眉 `February 2018`，与版权行 2018 一致 |
+
+顺带把标准依据表其余行的年月逐个对了页眉：7252（2014-06）、7959（2016-08）、6690（2012-10）、7967（2016-08）、8613（2019-07）、5246（2008-08）、6347（2012-01）、4279（2005-12）、6655（2012-08）、7627（2015-09）均无误。
+
+### 17.4 nonce 长度写成 13 字节
+
+`README` 的标准依据表与「边界」表、本文件 §四，都把 `TLS_PSK_WITH_AES_128_CCM_8` 的 nonce 写成「13 字节（4 + 8）」。4 + 8 = 12，13 与它自己的括号矛盾。RFC 6655 §3：salt `fixed_iv_length` 是 4 octets，`nonce_explicit` 是 8 octets，`CCMNonce` 结构为 `uint32 || uint64`，合计 **12 octets**，L = 15 − 12 = 3——`packages/tls/record.mbt:26` 的注释写的也是 12。三处均改为 12 字节（4 + 8）。DTLS 记录头 13 字节、握手头 12 字节是另一组数字，未动。
+
+### 17.5 两处遗漏
+
+- 「Simplified / Revised」一节列「谁会印 Simplified BSD 这几个字」时只写了 RFC 5869 与 RFC 8613，漏了同样这么印的 RFC 8323（2018）。已补。
+- RFC 5869 的节标题漏了文档标题末尾的 `(HKDF)`。已补。
+
+### 17.6 验证
+
+| 项 | 结果 |
+|---|---|
+| 五处改动的落点 | `THIRD-PARTY-NOTICES.md`（8613 日期 ×2、TLP 4.0 节号、图 5 描述、Simplified 清单补 8323、5869 标题）；`README.md` 与 `README.mbt.md`（两处日期、两处 nonce、TLP 措辞）；`docs/proposal.md` 与桌面副本（TLP 措辞）；本文件（§四 的 nonce、§15.1/§15.2/§15.3 更正标记、§16.2 更正说明） |
+| 计数 | 只改文档与注释，MoonBit 行数不变：15942 / 3978 / 有效 11624 |
+| 复跑 | `moon fmt --check`、`moon check --deny-warn`、`moon test` 161/161；CI 断言本地复跑全绿 |
+| 同步 | `cmp` 确认两份 README、两份申报书逐字节相同 |

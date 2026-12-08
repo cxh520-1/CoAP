@@ -81,15 +81,15 @@ cmd/secure-interop    —               与 OpenSSL 双向握手：TLS 与 DTLS 
 |---|---|---|
 | RFC 7252 | 2014-06 | §3 报文与选项编解码、§4.5 消息去重、§4.7 NSTART、§4.8 传输参数、§5.6 缓存与 §5.10.5 Max-Age、§5.9.2 响应码（含 `4.05`）、§5.10.4 `Accept`、§5.10.6 ETag、§5.10.8 条件请求、§7.2.1 链接格式的 `ct` 属性 |
 | RFC 7959 | 2016-08 | Block1 / Block2、NUM/M/SZX、`2.31 Continue`、`4.08` 与 `4.13` 重协商、Size1 / Size2 |
-| RFC 7641 | 2015-10 | §2 `Observe` 选项、§3.4 乱序判定（2^23 与 128 秒）、§3.6 两种取消方式（RST 与 `Observe: 1`）、§4.1 服务端注册表、`obs` 链接属性 |
+| RFC 7641 | 2015-09 | §2 `Observe` 选项、§3.4 乱序判定（2^23 与 128 秒）、§3.6 两种取消方式（RST 与 `Observe: 1`）、§4.1 服务端注册表、`obs` 链接属性 |
 | RFC 6690 | 2012-10 | §4.1 通用查询过滤（`href` 与任意 link 参数，尾部 `*` 为前缀匹配）、`/.well-known/core`、链接格式语法 |
-| RFC 8323 | 2017-10 | §3.2 TCP 帧（13 / 269 / 65805 三段扩展长度）、§3.3 CSM 必须为首帧、§3.4 连接健康、§5.3 CSM 与选项、§5.4–5.6 Ping / Pong / Release / Abort、§8 CoAP over TLS（复用同一套帧）；§6 BERT 不实现，见「明确不做」 |
+| RFC 8323 | 2018-02 | §3.2 TCP 帧（13 / 269 / 65805 三段扩展长度）、§3.3 CSM 必须为首帧、§3.4 连接健康、§5.3 CSM 与选项、§5.4–5.6 Ping / Pong / Release / Abort、§8 CoAP over TLS（复用同一套帧）；§6 BERT 不实现，见「明确不做」 |
 | RFC 7967 | 2016-08 | `No-Response` 选项（编号 258）：按响应类抑制，2.xx / 4.xx / 5.xx 的位图 |
 | RFC 8613 | 2019-07 | OSCORE 选项、密钥派生、请求与响应封装、重放窗口；附录 C 的 C.1–C.5、C.7、C.8 共 7 组官方向量 |
 | RFC 5246 | 2008-08 | TLS 1.2 的记录层与握手消息编码、P_hash PRF、密钥块切分、Finished 校验值；只走 PSK 密钥交换 |
 | RFC 6347 | 2012-01 | DTLS 1.2：epoch 与 48 位显式序号、握手消息序号与分片、flight 重传与指数退避、`HelloVerifyRequest` 无状态 Cookie |
 | RFC 4279 | 2005-12 | PSK 密钥交换：`premaster_secret = vec16(0…0) ‖ vec16(psk)`、`ClientKeyExchange` 的 identity、`ServerKeyExchange` 的 identity hint |
-| RFC 6655 | 2012-08 | `TLS_PSK_WITH_AES_128_CCM_8`：16 字节密钥、4 字节固定 IV、8 字节 tag、13 字节 nonce（4 + 8）、AEAD 附加数据 `seq ‖ type ‖ version ‖ length` |
+| RFC 6655 | 2012-08 | `TLS_PSK_WITH_AES_128_CCM_8`：16 字节密钥、4 字节固定 IV、8 字节 tag、12 字节 nonce（4 + 8）、AEAD 附加数据 `seq ‖ type ‖ version ‖ length` |
 | RFC 7627 | 2015-09 | 扩展主密钥：转录哈希替代两个随机数参与 `master_secret` 派生，并协商该扩展 |
 | RFC 5746 | 2010-02 | 安全重协商信令：ClientHello 与 ServerHello 里携带空的 `renegotiation_info` |
 
@@ -313,7 +313,7 @@ async fn main {
 | hello 的版本字段 | DTLS 的 hello 里写 DTLS 1.2（`0xFEFD`），TLS 的写 TLS 1.2（`0x0303`）；两者共用同一套 handshake 编码，只有这个字段不同，写错时对端直接拒绝协商而不是报格式错 | `tls/handshake.mbt` |
 | 随机数的角色顺序 | 密钥块派生永远按「client_random 在前」；服务端若按「自己的在前」传参，扩展开启时 master secret 一致、密钥块不一致，所有记录在解密时才失败 | `tls/session.mbt` |
 | 扩展主密钥的截断点 | 转录哈希算到 ClientKeyExchange 为止（RFC 7627 §4）；早一步或晚一步都会得到另一把 master secret | `tls/session.mbt` |
-| CCM 的 nonce 与 AAD | 4 字节固定 IV 拼 8 字节 explicit（epoch‖seq）成 13 字节 nonce；AAD 是 `seq‖type‖version‖length`，且 explicit 必须与记录上的序号相同 | `tls/record.mbt` |
+| CCM 的 nonce 与 AAD | 4 字节固定 IV 拼 8 字节 explicit（epoch‖seq）成 12 字节 nonce；AAD 是 `seq‖type‖version‖length`，且 explicit 必须与记录上的序号相同 | `tls/record.mbt` |
 | 空的重协商声明 | 每个 hello 都带空的 `renegotiation_info`（RFC 5746）；OpenSSL 不接受沉默的对端 | `tls/handshake.mbt` |
 | DTLS Cookie | `HelloVerifyRequest` 不进转录、占消息序号 0；Cookie 是 HMAC-SHA-256 前 16 字节，服务器不为此分配任何状态 | `tls/dtls.mbt` |
 | DTLS 重传 | flight 1 秒起倍增重发，重发时记录序号递增而握手序号不变，对端据此区分「重传」与「重放」 | `tls/dtls.mbt` |
@@ -406,7 +406,7 @@ moon test --target native    # needs a C toolchain; opens real sockets
 | `packages/crypto/crypto_wbtest.mbt` | RFC 4231（2005） | 用例 2 与 6 的 key、data、HMAC-SHA-256 值 |
 | `packages/stream/stream_wbtest.mbt` | RFC 8323（2018） | 图 5 的帧 `01 43 7f`，断言为 `01437f` |
 
-依据是 IETF Trust 对「Code Components」的定义——ABNF、ASN.1、MIB、TLS 表述语法、XML 模式、**tables of values**、程序代码、YANG、JSON、CBOR（[Code Components 3.0](https://trustee.ietf.org/documents/trust-legal-provisions/code-components-list-3/)，2009-04-23 生效）。四份文档的三份（RFC 5869、RFC 8323、RFC 8613）在正文里写明「Code Components extracted from this document must include … as described in Section 4.e of the Trust Legal Provisions」；RFC 5869 出版时在效的是 TLP 4.0（2009-12-28 生效、2015-03-25 废止），§4.b 授权、§4.e 规定通知；RFC 8613 与 RFC 8323 出版时在效的是 TLP 5.0，§4.c 授权、§4.e 允许「BSD 正文」或「§6.d 图例」择一。RFC 4231（2005）早于 TLP，正文没有这句话，因此它的 2005 年版权声明按原文复制，并叠加同一套 Revised BSD 条件。
+依据是 IETF Trust 对「Code Components」的定义——ABNF、ASN.1、MIB、TLS 表述语法、XML 模式、**tables of values**、程序代码、YANG、JSON、CBOR（[Code Components 3.0](https://trustee.ietf.org/documents/trust-legal-provisions/code-components-list-3/)，2009-04-23 生效）。四份文档的三份（RFC 5869、RFC 8323、RFC 8613）在正文里写明「Code Components extracted from this document must include … as described in Section 4.e of the Trust Legal Provisions」；RFC 5869 出版时在效的是 TLP 4.0（2009-12-28 生效、2015-03-25 废止），RFC 8613 与 RFC 8323 出版时在效的是 TLP 5.0，两版小节编号相同——§4.c 是许可正文、§4.e 允许「BSD 正文」或「§6.d 图例」择一，§4.b 只是说明哪些文本算 Code Component。RFC 4231（2005）早于 TLP，正文没有这句话，因此它的 2005 年版权声明按原文复制，并叠加同一套 Revised BSD 条件。
 
 TLP 允许「完整许可正文」或「§6.d 简短通知」二者择一，这里两者都在：完整正文、四份文档各自的版权行、三项条件与免责声明在 `THIRD-PARTY-NOTICES.md`，§6.d 通知在三个测试文件的头部，且各文件头上的版权行与文档所印逐字相同。RFC 5869、RFC 8323 与 RFC 8613 里印的是 "Simplified BSD License"，那是出版时的措辞；IETF Trust 已于 2021-09-21 更正为 Revised BSD，并说明许可正文未改。
 

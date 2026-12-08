@@ -8,8 +8,8 @@ notification that TLP 5, Section 6.d allows in place of the whole text.
 
 | File | Document | Reproduced |
 |---|---|---|
-| `packages/oscore/oscore_wbtest.mbt` | RFC 8613, June 2019 | Appendix C vectors C.1, C.2, C.3, C.4, C.5, C.7, C.8 |
-| `cmd/demo/main.mbt` | RFC 8613, June 2019 | C.1's master secret and master salt, used as inputs |
+| `packages/oscore/oscore_wbtest.mbt` | RFC 8613, July 2019 | Appendix C vectors C.1, C.2, C.3, C.4, C.5, C.7, C.8 |
+| `cmd/demo/main.mbt` | RFC 8613, July 2019 | C.1's master secret and master salt, used as inputs |
 | `packages/crypto/crypto_wbtest.mbt` | RFC 5869, May 2010 | Appendix A.1: IKM, salt, info, L, PRK, OKM |
 | `packages/crypto/crypto_wbtest.mbt` | RFC 4231, February 2005 | Test cases 2 and 6: key, data, HMAC-SHA-256 value |
 | `packages/stream/stream_wbtest.mbt` | RFC 8323, February 2018 | Figure 5's frame: the three octets `01 43 7f`, asserted as `01437f` |
@@ -39,7 +39,7 @@ The copyright line the document prints:
 
 > Copyright (c) 2019 IETF Trust and the persons identified as the authors of the code. All rights reserved.
 
-## RFC 5869 — HMAC-based Extract-and-Expand Key Derivation Function
+## RFC 5869 — HMAC-based Extract-and-Expand Key Derivation Function (HKDF)
 
 - **Reproduced:** Appendix A.1, Test Case 1 — the 22 octet IKM of `0x0b`, the
   13 octet salt, the 10 octet info, L = 42, and the resulting PRK and OKM.
@@ -59,10 +59,10 @@ Which provisions that sentence points at:
 - **TLP 4.0** was the version in effect in May 2010. It was published and took
   effect on 2009-12-28 and was obsoleted on 2015-03-25
   ([archive](https://trustee.ietf.org/documents/trust-legal-provisions/)). Its
-  Section 4.b licenses Code Components and Section 4.e fixes the notice that has
-  to travel with them — the whole BSD text, or the legend in Section 6.d. TLP 5.0
-  keeps both obligations and renumbers the license to §4.c; §4.e and §6.d keep
-  their roles, so the sentence below still points at the notice clause.
+  Section 4.c is the license grant and carries the Simplified BSD text, Section
+  4.e permits either that whole text or the legend in Section 6.d as the notice,
+  and Section 4.b only states which text counts as a Code Component. TLP 5.0
+  keeps the same numbering and the same text; only the name changed.
 - **Code Components 3.0**, effective 2009-04-23, lists what counts as a Code
   Component: ABNF, ASN.1, MIB and PIB modules, TLS presentation syntax, XDR, XML
   schemas and DTDs, **tables of values**, programming code, YANG, JSON and CBOR
@@ -102,10 +102,12 @@ both find the copyright line, the conditions and the disclaimer satisfied.
 
 ## RFC 8323 — CoAP over TCP, TLS, and WebSockets
 
-- **Reproduced:** the frame in Figure 5 — a Non-confirmable message, code 2.03,
-  a one octet payload — whose printed bytes are `01 43 7f`, asserted as
-  `01437f`. Those same three octets are what this encoder emits for that
-  message, which is precisely what the assertion checks.
+- **Reproduced:** the frame in Figure 5 — Len 0, TKL 1, code 2.03 (`0x43`),
+  token `7f`, no options and no payload — whose three printed octets are
+  `01 43 7f`, asserted as `01437f`. Those same octets are what this encoder emits
+  for that message, which is precisely what the assertion checks. A TCP frame has
+  no Type field: the `Non` that the test passes to the message constructor fills
+  an internal field only and contributes nothing to these octets.
 - **Why:** the figure is the one place the document fixes a frame's byte layout
   end to end, so a wrong length field, a wrong token length or a stray option
   marker fails against it at the point where the specification leaves nothing to
@@ -124,8 +126,8 @@ Which provisions that sentence points at:
   2015-03-25 and superseded TLP 4.0
   ([archive](https://trustee.ietf.org/documents/trust-legal-provisions/)). Its
   Section 4.c licenses Code Components, Section 4.e allows either the whole text
-  or the legend in Section 6.d, and §6.d is that legend. No version change is
-  involved here, unlike RFC 5869 above.
+  or the legend in Section 6.d, and §6.d is that legend. The numbering is the
+  same as in TLP 4.0, which governs the older documents listed here.
 - The figure states its message as a sequence of octet values. **Code Components
   3.0** lists **tables of values** among the Code Components, so the octets are
   treated as one here rather than argued about.
@@ -164,13 +166,13 @@ produces no binaries that embed the values.
 
 ## "Simplified" and "Revised"
 
-RFC 5869 (2010) and RFC 8613 (2019) ask for the "Simplified BSD License text as
-described in Section 4.e of the Trust Legal Provisions". That was the name in
-force when they were published. On 2021-09-21 the IETF Trust corrected the name
-to "Revised BSD License" and stated that the license text itself is unchanged —
-the correction renames the license, it does not alter it. The text in this file
-is Section 4.c of TLP 5, the current expression of the same terms:
-<https://trustee.ietf.org/documents/trust-legal-provisions/tlp-5/>.
+RFC 5869 (2010), RFC 8323 (2018) and RFC 8613 (2019) ask for the "Simplified BSD
+License text as described in Section 4.e of the Trust Legal Provisions". That was
+the name in force when they were published. On 2021-09-21 the IETF Trust
+corrected the name to "Revised BSD License" and stated that the license text
+itself is unchanged — the correction renames the license, it does not alter it.
+The text in this file is Section 4.c of TLP 5, the current expression of the same
+terms: <https://trustee.ietf.org/documents/trust-legal-provisions/tlp-5/>.
 
 ## Scope — what is not reproduced from an IETF document
 
