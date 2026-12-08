@@ -833,3 +833,4 @@ bash tools/interop/libcoap.sh
 | 本地 `moon test`（wasm） | 161/161，与整改前同数（只增注释） |
 | 指标 | 总行数 15917 → 15942、测试文件 3953 → 3978，全部是 §6.d 通知的 25 行注释；有效代码 11624 不变；申报书同步改为 15942 / 3978 |
 | 残留检查 | 全仓库不再有「RFC 8323 图 5 … 未复制」的表述；三份通知的版权行与三份文档逐字比对一致 |
+| CI | 提交 `7facc35` 的 run `48034877926` 全绿：`License notices are present`（1 条 `test -f` + 18 条 grep）、`README.md must mirror README.mbt.md`、native 测试与四组互通均通过 |
