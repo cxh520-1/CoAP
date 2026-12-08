@@ -80,7 +80,7 @@ moon run cmd/demo
 
 **不符合项 ①（已修正）：** 申报书原文把「带 ETag 的 GET 与 `2.03 Valid`」列为 demo 的验收段落，但 `grep -c Valid cmd/demo/main.mbt` = **0**，demo 从未演示 `2.03 Valid`；同时 demo 第 8 段（CSM 首帧违规）申报书未提。段数 9 是对的，段落清单对不上。
 
-`2.03 Valid` 功能本身存在且有测试：`server.mbt:531`（注释）、`server_wbtest.mbt:335`「a GET whose ETag matches is answered 2.03 Valid without a payload」、`:576`。
+`2.03 Valid` 功能本身存在且有测试：`server.mbt:533-535`（注释）、`server_wbtest.mbt:335`「a GET whose ETag matches is answered 2.03 Valid without a payload」、`:576`。
 
 修正后的表述：「发现 → 带 ETag 的 GET 并分块下载 6 KiB → 1500 字节分块上传 → 订阅与两条通知 → 丢包重传 → TCP 承载 → CSM 保活 → CSM 首帧违规被拒 → OSCORE 加解密，`cmd/demo` 把它跑成 9 段；`2.03 Valid` 与条件请求不在 demo 内，由 `server` 的单测覆盖。」
 
@@ -95,7 +95,7 @@ moon run cmd/demo
 | 不做 LwM2M | 符合 | 无对象模型代码 |
 | 不做转发代理 | 符合 | 无 `Proxy-Uri` 转发逻辑（`OPT_PROXY_URI` 仅作选项常量定义，`option.mbt`） |
 | 不做多上下文路由 | 符合 | `oscore` 为单 `SecurityContext`；`README.md:195` 明示不维护按 kid 的注册表 |
-| RFC 8613 附录 C 的 C.1–C.5、C.7、C.8 已断言，C.6 未纳入 | 符合 | `oscore_wbtest.mbt`：c.1(33)、c.2(48)、c.3(63)、c.4 protect(120)/unprotect(136)、c.5(164)、c.7(198)、c.8(225)= **7 组**，无 c.6 |
+| RFC 8613 附录 C 的 C.1–C.5、C.7、C.8 已断言，C.6 未纳入 | 符合 | `oscore_wbtest.mbt`：c.1(48)、c.2(63)、c.3(78)、c.4 protect(135)/unprotect(151)、c.5(179)、c.7(213)、c.8(240)= **7 组**，无 c.6 |
 
 > BERT 一项的推断说明：`4.02` 响应没有专门的 server 端到端测试，判断依据是 blockwise 解码拒绝 → `server.mbt:481` 统一映射这条代码路径，属于代码推断而非运行记录。
 
@@ -754,10 +754,10 @@ bash tools/interop/libcoap.sh
 
 | # | 声明 | 核查 | 判断 |
 |---|---|---|---|
-| 1 | `crypto_wbtest.mbt` 复制 RFC 5869 A.1 整组输入与 PRK/OKM，却无 2010 IETF 版权 / BSD 通知 | 该文件 67–81 行：IKM 22 字节 `0x0b`、salt、info、L=42、PRK、OKM，与 A.1 逐值相同；文件头当时无任何 IETF 通知 | **不符合** |
+| 1 | `crypto_wbtest.mbt` 复制 RFC 5869 A.1 整组输入与 PRK/OKM，却无 2010 IETF 版权 / BSD 通知 | 该文件 93–107 行：IKM 22 字节 `0x0b`、salt、info、L=42、PRK、OKM，与 A.1 逐值相同；文件头当时无任何 IETF 通知 | **不符合** |
 | 2 | 声明文件只覆盖 RFC 8613 的 2019 材料，并在 Scope 明确排除 RFC 5869 | `THIRD-PARTY-NOTICES.md` 旧版 Scope：「the provision was introduced … in 2015 … not licensed code」 | **不符合** |
 | 3 | TLP 4 §4.b / §4.e 与 Code Components 3.0（含 tables of values）当时已要求保留通知 | 见 15.2 的三条核对；上一轮「2015 才引入」的说法是错的。按 TLP 4.0 原文，许可在 §4.c、§4.e 是通知、§4.b 只界定 Code Component（见 §十七） | **不符合（我方错误）** |
-| 4 | RFC 4231 用例未保留 2005 版权及适用通知 | 该文件 41–64 行：case 2 与 case 6 的 key/data/MAC 与 RFC 4231 §4.3、§4.7 逐字相同；当时无 2005 版权行 | **不符合** |
+| 4 | RFC 4231 用例未保留 2005 版权及适用通知 | 该文件 67–90 行：case 2 与 case 6 的 key/data/MAC 与 RFC 4231 §4.3、§4.7 逐字相同；当时无 2005 版权行 | **不符合** |
 
 结论：四条都成立，且第 3 条推翻的是上一轮自己写下的依据。上一轮只说 RFC 8613，是因为当时只查了「文档正文有没有 Code Components 那句话」，没有查 Trust 对 Code Components 的定义本身。
 
@@ -885,7 +885,11 @@ bash tools/interop/libcoap.sh
 - RFC 5869 的节标题漏了文档标题末尾的 `(HKDF)`。已补。
 - `README` 标准依据表把 RFC 8323 的 `13 / 269 / 65805` 称作「三段扩展长度」，容易被读成上界。按原文这是三个扩展基数（分别接 8 / 16 / 32 位扩展），已改写并注明。
 
-### 17.6 验证
+### 17.6 行号引用随注释下移
+
+§四 与 §十五 用 `文件:行号` 定位向量。三份测试文件头部后来各加了 §6.d 通知（+15、+26、+25 行），原先记的行号全部失效：`oscore_wbtest.mbt` 的 c.1 从 33 行移到 48 行，`crypto_wbtest.mbt` 的 4231 用例从 41–64 移到 67–90、5869 用例从 67–81 移到 93–107。已按当前文件重算并改写。库文件（`server.mbt`、`option.mbt`、`stream.mbt`、`observe.mbt`、`context.mbt` 等）没有增删注释，引用未变，本轮抽查 `server.mbt:531`、`blockwise.mbt:139-141`、`stream.mbt:281/319/414-415`、`context.mbt:65/71/183-201` 均仍指向所述代码。
+
+### 17.7 验证
 
 | 项 | 结果 |
 |---|---|
