@@ -654,7 +654,7 @@ bash tools/interop/libcoap.sh
 
 | 动作 | 位置 | 内容 |
 |---|---|---|
-| 新增第三方声明 | `THIRD-PARTY-NOTICES.md` | ① 指明文件、七组向量、复制原因、未复制代码；② 版权行 `Copyright (c) 2019 IETF Trust and the persons identified as the authors of the code. All rights reserved.`；③ §4.c 许可正文（三项条件与免责声明全文）；④ 名称更正的时间、出处与链接；⑤ 说明 §4.e 的两种履行方式都已满足 |
+| 新增第三方声明 | `THIRD-PARTY-NOTICES.md` | ① 指明文件、七组向量、复制原因、未复制代码；② 版权行 `Copyright (c) 2019 IETF Trust and the persons identified as the authors of the code. All rights reserved.`（这一行当时抄错：RFC 8613 印的是 `the document authors`，见 §十八）；③ §4.c 许可正文（三项条件与免责声明全文）；④ 名称更正的时间、出处与链接；⑤ 说明 §4.e 的两种履行方式都已满足 |
 | 源文件通知 | `packages/oscore/oscore_wbtest.mbt` 头部 | TLP 5 §6.d 的简短通知（版权行与「依 §4.c 的 Revised BSD 许可」声明），并指向声明文件 |
 | README | 「许可」一节 | Apache-2.0 的覆盖范围、这一处例外、§4.e 两种方式均已履行、名称更正的来历 |
 | 申报书 | 末段 | 同上，一句话写明例外与声明文件位置 |
@@ -767,8 +767,8 @@ bash tools/interop/libcoap.sh
 |---|---|
 | RFC 5869 的版权段含 `Code Components extracted from this document must include Simplified BSD License text as described in Section 4.e of the Trust Legal Provisions and are provided without warranty as described in the Simplified BSD License.` | RFC 5869 第一页 Copyright Notice（`rfc-editor.org/rfc/rfc5869.txt`），2010-05 |
 | TLP 4.0 在 2010-05 有效：2009-12-28 发布并生效，2015-03-25 被 5.0 取代 | IETF Trust「Trust Legal Provisions」页的 TLP Archive 表 |
-| Code Components 3.0（2009-04-23 生效）把 **tables of values** 与 ABNF、ASN.1、MIB、TLS 表述语法、XML、程序代码、YANG、JSON、CBOR 并列为 Code Component | `trustee.ietf.org/documents/trust-legal-provisions/code-components-list-3/` |
-| RFC 4231（2005-02）只有 Full Copyright Statement：`Copyright (C) The Internet Society (2005).` + 「subject to … BCP 78」+ AS IS 段；全文没有 Code Components 一词，也没有 BSD 正文 | RFC 4231 首页与文末（`rfc-editor.org/rfc/rfc4231.txt`） |
+| Code Components 3.0（2009-04-23 生效）把 **tables of values** 与 ABNF 定义、ASN.1 模块与结构、MIB 与 PIB 模块、TLS 表述语法、XDR、XML 模式 / DTD / RelaxNG、classical programming code、YANG、JSON、CBOR 并列为 Code Component | `trustee.ietf.org/documents/trust-legal-provisions/code-components-list-3/`（§十八 逐条抄录原文，本节初稿把「classical programming code」简写成「程序代码」、漏了 RelaxNG） |
+| RFC 4231（2005-12）只有 Full Copyright Statement：`Copyright (C) The Internet Society (2005).` + 「subject to … BCP 78」+ AS IS 段；全文没有 Code Components 一词，也没有 BSD 正文 | RFC 4231 首页与文末（`rfc-editor.org/rfc/rfc4231.txt`）；页眉 `December 2005`，本节初稿写「2005-02」有误，见 §十八 |
 
 因此 RFC 5869 走「文档自带的 Code Components 条款 → TLP 4.0 §4.c 授权 / §4.e 通知」；RFC 4231 走「它自己印的 2005 版权与 BCP 78 声明」，并额外叠加同一套 Revised BSD 条件，使两种读者（认为 BCP 78 单独适用者、认为 Trust 现行条款适用者）都能在文件里找到通知与条件。
 
@@ -778,7 +778,7 @@ bash tools/interop/libcoap.sh
 
 | 动作 | 位置 | 内容 |
 |---|---|---|
-| 声明文件重写 | `THIRD-PARTY-NOTICES.md` | 表头列出三组材料（8613 / 5869 / 4231）与各自复制的范围；三份文档各自的版权行逐字保留（2019「authors of the code」、2010「document authors」、2005「The Internet Society」）；TLP 4.0 的生效与废止日期、4.c 授权 / 4.e 通知的对应、Code Components 3.0 的 tables of values 条目各写明；条件与免责声明只留一份，注明三行版权分属三份文档 |
+| 声明文件重写 | `THIRD-PARTY-NOTICES.md` | 表头列出三组材料（8613 / 5869 / 4231）与各自复制的范围；三份文档各自的版权行逐字保留（这里当时把 2019 那行写成「authors of the code」，RFC 8613 实印「the document authors」，见 §十八；2010 亦作「document authors」，2005 为「The Internet Society」）；TLP 4.0 的生效与废止日期、4.c 授权 / 4.e 通知的对应、Code Components 3.0 的 tables of values 条目各写明；条件与免责声明只留一份，注明三行版权分属三份文档 |
 | 源文件通知 | `packages/crypto/crypto_wbtest.mbt` 头部 | 与 `oscore_wbtest.mbt` 同构：TLP 5 §6.d 通知（2010 版权行）+ RFC 4231 的 2005 版权行与 BCP 78 说明 + 指向声明文件 |
 | Scope 重写 | 同上 | 删去「2015 才引入」的错误依据；逐条列出**未**复制的四类：本实现自编码的 RFC 7252 报文字节、RFC 8323 图 5 的三字节帧（本编码器输出，§十六 起改归 RFC 8323 通知）、NIST FIPS 197 / 180-4 的向量（美国政府作品，无版权）、本地用 Python 计算的 TLS 1.2 PRF 与密钥块向量 |
 | README | 「许可」一节 | 由「一处例外」改为三行表（文件 / 来源 / 复制内容）+ Code Components 定义 + TLP 4.0 与 4231 的处理方式 |
@@ -821,10 +821,10 @@ bash tools/interop/libcoap.sh
 | 声明文件新增一节 | `THIRD-PARTY-NOTICES.md` | 「RFC 8323 — CoAP over TCP, TLS, and WebSockets」：复制的范围（图 5 的 `01 43 7f`）、理由（该图是文档唯一把帧布局钉到字节的地方）、未复制的范围（无代码、无 ABNF、无表）；2018 版权行与 BCP 78 段逐字保留；TLP 5.0 的 §4.c / §4.e / §6.d 与 2021 年更名各写明 |
 | 表头与计数 | 同上 | 材料表加第四行；「two test files」改为「test files」并列出 `stream_wbtest.mbt`；条件与免责声明一节由「三份文档」改为「四份文档」 |
 | 源文件通知 | `packages/stream/stream_wbtest.mbt` 头部 | 与另两个测试文件同构：说明图中字节与编码器输出一致、属 tables of values、TLP 5 §6.d 通知（2018 版权行）+ 指向声明文件 |
-| 版权行逐字校准 | `packages/oscore/oscore_wbtest.mbt`、`packages/crypto/crypto_wbtest.mbt` | 自查发现两处与文档所印不逐字：8613 原文是「the persons identified as **the** authors of the code」，上一版漏了 `the`；5869 原文是「**the document authors**」，上一版沿用了「authors of the code」。两处均改为逐字 |
+| 版权行「逐字校准」（**这一行本身就是错的**） | `packages/oscore/oscore_wbtest.mbt`、`packages/crypto/crypto_wbtest.mbt` | 当时断定 8613 原文是「the persons identified as **the** authors of the code」，据此把本来正确的一行改坏了。查 `rfc8613.txt` 首页 Copyright Notice，实为「the persons identified as **the document authors**」，与 5869、8323 同构。§十八 已改回，并把三份文件的图例统一为 §6.d 图例原文 |
 | Scope | `THIRD-PARTY-NOTICES.md` | RFC 8323 条目由「未复制」改为「该图由上面的通知覆盖；无 ABNF、无表、无代码，也不用它别的例子」 |
 | README 与申报书 | `README.md`、`README.mbt.md`、`docs/proposal.md`（与桌面副本逐字节相同） | 三组改四组、两行表改四行表、TLP 4.0 与 TLP 5.0 分述、文件头通知改为三个、计数 15917 / 3953 → 15942 / 3978 |
-| CI | `License notices are present` | 加 5 条断言：2018 版权行（声明文件）、`TLP 5.0`、`stream_wbtest.mbt` 含 `RFC 8323` / 2018 版权行 / `Revised BSD License`；共 1 条 `test -f` 加 18 条 grep |
+| CI | `License notices are present` | 加 5 条断言：2018 版权行（声明文件）、`TLP 5.0`、`stream_wbtest.mbt` 含 `RFC 8323` / 2018 版权行 / `Revised BSD License`；共 1 条 `test -f` 加 18 条 grep（实际是 19 条，这里数错了，见 §十八）|
 
 ### 16.4 验证
 
@@ -835,7 +835,7 @@ bash tools/interop/libcoap.sh
 | 本地 `moon test`（wasm） | 161/161，与整改前同数（只增注释） |
 | 指标 | 总行数 15917 → 15942、测试文件 3953 → 3978，全部是 §6.d 通知的 25 行注释；有效代码 11624 不变；申报书同步改为 15942 / 3978 |
 | 残留检查 | 全仓库不再有「RFC 8323 图 5 … 未复制」的表述；三份通知里的四个版权行与四份文档逐字比对一致 |
-| CI | 提交 `7facc35` 的 run `48034877926` 全绿：`License notices are present`（1 条 `test -f` + 18 条 grep）、`README.md must mirror README.mbt.md`、native 测试与四组互通均通过 |
+| CI | 提交 `7facc35` 的 run `48034877926` 全绿：`License notices are present`（1 条 `test -f` + 18 条 grep；实为 19，见 §十八）、`README.md must mirror README.mbt.md`、native 测试与四组互通均通过 |
 
 ## 十七、交付前自查：五处事实错误（2026-12-08）
 
@@ -853,7 +853,7 @@ bash tools/interop/libcoap.sh
 | 4.d | Attribution | 请求署名（"This code was derived from IETF RFC …"） |
 | 4.e | **BSD License Text** | 履行再分发条件的两种方式：全文，或 §6.d 图例 |
 
-也就是说 TLP 4.0 与 TLP 5.0 的 §4 结构**完全相同**，5.0 只把 "Simplified" 更名为 "Revised"，没有搬动节号。上一版写「5.0 把许可移到 §4.c」是把 4.0 当成了 3.0（TLP 3.0 的 §4.c 也是许可，但 §4 只到 4.d）。改正后的表述统一为：§4.c 授权、§4.e 通知、§6.d 图例，两版一致。
+也就是说 TLP 4.0 与 TLP 5.0 的 §4 结构**完全相同**，5.0 没有搬动节号。上一版写「5.0 把许可移到 §4.c」是把版本记错了。这里还有两处说错的地方，§十八 已核正：TLP 3.0（2009-09-12 生效）的 §4 同样有 4.e，并非「只到 4.d」；"Simplified" 改成 "Revised" 也不是 5.0 做的，而是 2021-09-21 对 5.0 本身的更正。改正后的表述统一为：§4.c 授权、§4.e 通知、§6.d 图例，4.0 与 5.0 一致。
 
 评委驳回原文写的是「TLP 4 §4.b/4.e」，该句作为原文保留在 §15.1 与 §15.3，不改写；本文的推理按 §4.c 走。
 
@@ -896,5 +896,76 @@ bash tools/interop/libcoap.sh
 | 五处改动的落点 | `THIRD-PARTY-NOTICES.md`（8613 日期 ×2、TLP 4.0 节号、图 5 描述、Simplified 清单补 8323、5869 标题）；`README.md` 与 `README.mbt.md`（两处日期、两处 nonce、TLP 措辞）；`docs/proposal.md` 与桌面副本（TLP 措辞）；本文件（§四 的 nonce、§15.1/§15.2/§15.3 更正标记、§16.2 更正说明） |
 | 计数 | 只改文档与注释，MoonBit 行数不变：15942 / 3978 / 有效 11624 |
 | 复跑 | `moon fmt --check`、`moon check --deny-warn`、`moon test` 161/161；CI 断言本地复跑全绿 |
-| CI | 提交 `2ca7cbb` 的 run `48037114926` 全绿（含 1 条 `test -f` + 18 条 grep、native 与四组互通）；其后只改文档措辞与本节，不触碰代码 |
+| CI | 提交 `2ca7cbb` 的 run `48037114926` 全绿（含 1 条 `test -f` + 18 条 grep——实为 19，见 §十八——native 与四组互通）；其后只改文档措辞与本节，不触碰代码 |
 | 同步 | `cmp` 确认两份 README、两份申报书逐字节相同 |
+
+## 十八、又查一遍：六处，其中一处是上一节改坏的（2026-12-08）
+
+§十七 的查法是「评审会怎么查」，这一节换了查法：不看自己写过什么，把声明里的每一条事实重新对一次原文。六处问题，全部在文档与注释里。
+
+### 18.1 RFC 8613 的版权行被 §十七 改坏了
+
+§十七 断言「8613 原文是 the persons identified as **the** authors of the code」，并据此把原本正确的一行改成了这个。查 `rfc8613.txt` 首页 Copyright Notice，原文是：
+
+> Copyright (c) 2019 IETF Trust and the persons identified as the document authors. All rights reserved.
+
+与 RFC 5869、RFC 8323 完全同构，都是「the document authors」。§十七 那句话是凭记忆写的，没有对原文——这正是这一轮要防的错误类型。
+
+「authors of the code」这个说法确实存在，但它在 TLP 内部，不在 RFC 里：§4.c 的许可正文与 §6.d 的图例都写 `<insert year> IETF Trust and the persons identified as authors of the code`。把 TLP 的模板措辞当成文档所印的通知，才出现「改对了又改错」。
+
+| 位置 | 原（错） | 现（原文） |
+|---|---|---|
+| `THIRD-PARTY-NOTICES.md` 8613 节 | `...identified as the authors of the code` | `...identified as the document authors` |
+| `packages/oscore/oscore_wbtest.mbt` 文件头 | `...identified as the authors of the code` | `...identified as authors of the code`（§6.d 图例原文，见 18.2） |
+| 本文件 §15.3 / §16.3 | 记作「2019 那行是 authors of the code」 | 已加更正标记指向本节 |
+
+### 18.2 三个文件头的 §6.d 图例不是原文
+
+TLP 5 §6.d（BSD License Notification）的图例，逐字为：
+
+```
+Copyright (c) <insert year> IETF Trust and the persons identified as authors of the code. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, is permitted pursuant to, and subject to the license terms contained in, the Revised BSD License set forth in Section 4.c of the IETF Trust's Legal Provisions Relating to IETF Documents (https://trustee.ietf.org/license-info).
+```
+
+三个文件头的第二段一直是对的，第一段有三种偏差：`oscore_wbtest.mbt` 多了一个 `the`（`as the authors`）；`crypto_wbtest.mbt` 与 `stream_wbtest.mbt` 写成了 `the document authors`（那是文档 6.b 通知的措辞，不是图例的措辞）。既然文件头自称「the notification below is the one TLP 5, Section 6.d allows」，就必须是图例原文。三个文件已统一为 `identified as authors of the code`。
+
+于是仓库里同时存在两种措辞，各归其位：**声明文件**里四行是各文档所印的通知（`document authors`，也是再分发条件要求保留的那一行）；**文件头**是 §6.d 的图例（`authors of the code`）。声明文件新增「Two wordings for the same line」一节把这个区别写明，免得评审以为是抄错。
+
+### 18.3 RFC 4231 是 2005 年 12 月
+
+页眉为 `RFC 4231  HMAC-SHA Identifiers and Test Vectors  December 2005`。此前五处写成 February 2005 / 2005-02：声明文件表格、声明文件 4231 一节、`crypto_wbtest.mbt` 两处、本文件 §15.2。全部改为 December 2005 / 2005-12，CI 加了一条 `grep -q 'December 2005'` 防回退。
+
+顺带把另外三份的页眉再核一遍：5869 `May 2010`、8323 `February 2018`、8613 `July 2019`，与文中一致。
+
+### 18.4 Code Components 3.0 的清单抄得不全
+
+原文是 15 项，顺序为：ABNF definitions、ASN.1 modules、ASN.1 structures、MIB modules、TLS presentation syntax、XDR、XML Schemas、XML DTDs、XML RelaxNG definitions、**tables of values**、classical programming code、PIB module、YANG、JSON、CBOR。
+
+此前写成「ABNF、ASN.1、MIB、TLS 表述语法、XML 模式、tables of values、程序代码、YANG、JSON、CBOR」——漏了 RelaxNG，把 `classical` 丢了，ASN.1 的两项合成一项。结论本身（tables of values 是 Code Component）不受影响，但既然这句话是拿清单当依据，就该照清单写。声明文件与 README 的中文清单都已按原文重抄。
+
+### 18.5 §17.1 里关于 TLP 3.0 的那句也是错的
+
+§17.1 写「TLP 3.0 的 §4.c 也是许可，但 §4 只到 4.d」。抓 `trustee.ietf.org/wp-content/uploads/IETF-TLP-3.pdf`（Effective Date: September 12, 2009）解出文本流：§4.a Definition、§4.b Identification、§4.c License、§4.d Attribution、**§4.e BSD License Text**——3.0 与 4.0、5.0 同构，也有 4.e。
+
+### 18.6 「5.0 把 Simplified 更名为 Revised」不成立
+
+TLP 5.0 页面开头的说明：「in prior versions of these provisions, the software license was erroneously called the "Simplified BSD License" rather than the "Revised BSD License" … The IETF Trust corrected the error on September 21, 2021. The license text itself was always that of the Revised BSD License and has not changed.」
+
+也就是说 5.0 在 2015 年发布时就印 Simplified（4.0 的 §4.c 同样印 Simplified），改名是 2021-09-21 对 5.0 本身的更正，不是 5.0 相对 4.0 的变化。文中改为「2021-09-21 更正名称，正文自始即为此文本、未作改动」。
+
+### 18.7 一处补充：C.6 为什么不在清单里
+
+RFC 8613 附录 C 有 C.1–C.8 八组向量，声明文件的表列 C.1–C.5、C.7、C.8。C.6（OSCORE Request with `kid context`）此前完全没提，评审对着目录会发现少一组。已在该节「Not reproduced」里写明：C.6 是第七组请求向量，本仓库的测试断言了 C.4、C.5、C.7、C.8 的请求与响应，没有测试覆盖 C.6 的那条消息，因此它的值既未复制、也未声称。
+
+### 18.8 验证
+
+| 项 | 结果 |
+|---|---|
+| 改动落点 | `THIRD-PARTY-NOTICES.md`（8613 版权行、4231 日期 ×2、Code Components 清单、C.6 说明、新增「Two wordings」一节）；三个测试文件头（§6.d 图例逐字化，`crypto_wbtest.mbt` 另有两处日期）；`README.md` / `README.mbt.md`（清单、两种措辞、TLP 5.0 生效日期）；`.github/workflows/ci.yml`（2019 行改为含 `document authors`、新增三处图例措辞与一处日期断言，共 1 条 `test -f` + **23** 条 grep）；本文件（§15.2、§15.3、§16.3、§17.1 加更正标记，新增本节） |
+| 计数订正 | 本次同时订正了一个数字：§15.4 的「13 条」是对的（`3352aad` 实数 13），但 §16.3、§16.4、§17.7 由此推成「18 条」是错的——`7facc35` 实为 19 条（`git show 7facc35:.github/workflows/ci.yml | grep -c`）。本轮加 4 条后为 23 条，连 `test -f` 共 24 项。 |
+| 计数 | 只改注释与文档，MoonBit 行数不变：15942 / 3978 / 有效 11624 |
+| 复跑 | `moon fmt --check`、`moon check --deny-warn`、`moon test` 161/161；24 项断言（1 条 `test -f` + 23 条 grep）本地按 `ci.yml` 逐条执行，全部通过 |
+| 同步 | `cmp` 确认两份 README、两份申报书逐字节相同 |
+| 未改动 | 测试断言、库代码、向量值——本轮没有任何 .mbt 的代码行变化，只有注释 |

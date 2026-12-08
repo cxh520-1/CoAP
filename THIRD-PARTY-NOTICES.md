@@ -11,7 +11,7 @@ notification that TLP 5, Section 6.d allows in place of the whole text.
 | `packages/oscore/oscore_wbtest.mbt` | RFC 8613, July 2019 | Appendix C vectors C.1, C.2, C.3, C.4, C.5, C.7, C.8 |
 | `cmd/demo/main.mbt` | RFC 8613, July 2019 | C.1's master secret and master salt, used as inputs |
 | `packages/crypto/crypto_wbtest.mbt` | RFC 5869, May 2010 | Appendix A.1: IKM, salt, info, L, PRK, OKM |
-| `packages/crypto/crypto_wbtest.mbt` | RFC 4231, February 2005 | Test cases 2 and 6: key, data, HMAC-SHA-256 value |
+| `packages/crypto/crypto_wbtest.mbt` | RFC 4231, December 2005 | Test cases 2 and 6: key, data, HMAC-SHA-256 value |
 | `packages/stream/stream_wbtest.mbt` | RFC 8323, February 2018 | Figure 5's frame: the three octets `01 43 7f`, asserted as `01437f` |
 
 Three test files open with that notification: `oscore_wbtest.mbt` for RFC 8613,
@@ -28,7 +28,10 @@ four documents.
 - **Why:** the values are reproduced verbatim so that a wrong alignment in the
   nonce, a swapped key, a missing flag or an extra byte in the AAD fails as a
   byte mismatch, instead of passing as a vague "does not decrypt" at runtime.
-- **Not reproduced:** no code, and no other part of the document.
+- **Not reproduced:** no code, and no other part of the document. C.6 is the
+  seventh request vector and is the one this list leaves out: the tests assert
+  C.4, C.5, C.7 and C.8 for requests and responses, but no test carries C.6's
+  `kid context` message, so its values are neither copied nor claimed.
 - **Also present in `cmd/demo/main.mbt`:** the demonstration builds its OSCORE
   context from C.1's master secret and master salt so that the printed bytes can
   be compared with the appendix by anyone who has it open. The secret and the
@@ -37,7 +40,7 @@ four documents.
 
 The copyright line the document prints:
 
-> Copyright (c) 2019 IETF Trust and the persons identified as the authors of the code. All rights reserved.
+> Copyright (c) 2019 IETF Trust and the persons identified as the document authors. All rights reserved.
 
 ## RFC 5869 — HMAC-based Extract-and-Expand Key Derivation Function (HKDF)
 
@@ -59,20 +62,24 @@ Which provisions that sentence points at:
 - **TLP 4.0** was the version in effect in May 2010. It was published and took
   effect on 2009-12-28 and was obsoleted on 2015-03-25
   ([archive](https://trustee.ietf.org/documents/trust-legal-provisions/)). Its
-  Section 4.c is the license grant and carries the Simplified BSD text, Section
-  4.e permits either that whole text or the legend in Section 6.d as the notice,
-  and Section 4.b only states which text counts as a Code Component. TLP 5.0
-  keeps the same numbering and the same text; only the name changed.
+  Section 4.c is the license grant and carries the BSD text, Section 4.e permits
+  either that whole text or the legend in Section 6.d as the notice, and Section
+  4.b only states which text counts as a Code Component. TLP 5.0 keeps the same
+  numbering and the same text; the license was called "Simplified BSD" in both
+  until the correction of 2021-09-21 described below.
 - **Code Components 3.0**, effective 2009-04-23, lists what counts as a Code
-  Component: ABNF, ASN.1, MIB and PIB modules, TLS presentation syntax, XDR, XML
-  schemas and DTDs, **tables of values**, programming code, YANG, JSON and CBOR
+  Component, in its own order: ABNF definitions, ASN.1 modules and structures,
+  MIB and PIB modules, TLS presentation syntax, XDR, XML schemas, DTDs and
+  RelaxNG definitions, **tables of values**, classical programming code, YANG,
+  JSON and CBOR
   ([list](https://trustee.ietf.org/documents/trust-legal-provisions/code-components-list-3/)).
   A table of input and output values is therefore a Code Component, and the
   appendix above is one.
 - The license text below is Section 4.c of TLP 5, which is where the same
   conditions live today. The document's own wording says "Simplified BSD
-  License"; the Trust renamed the license on 2021-09-21 without altering its text
-  (see "Simplified" and "Revised" below).
+  License"; the Trust corrected that name on 2021-09-21, stating that the text
+  itself was always the Revised BSD License and has not changed (see "Simplified"
+  and "Revised" below).
 
 ## RFC 4231 — Identifiers and Test Vectors for HMAC-SHA-224, HMAC-SHA-256, HMAC-SHA-384, and HMAC-SHA-512
 
@@ -84,7 +91,7 @@ Which provisions that sentence points at:
   size has to be hashed first, which is the case a short-key test never reaches.
 - **Not reproduced:** no code, and no other test case.
 
-RFC 4231 (February 2005) predates the Trust Legal Provisions and carries no
+RFC 4231 (December 2005) predates the Trust Legal Provisions and carries no
 sentence about Code Components. What it prints is its Full Copyright Statement,
 reproduced here verbatim:
 
@@ -132,8 +139,9 @@ Which provisions that sentence points at:
   3.0** lists **tables of values** among the Code Components, so the octets are
   treated as one here rather than argued about.
 - The document's own wording says "Simplified BSD License", the name in force in
-  2018; the Trust renamed the license to "Revised BSD" on 2021-09-21 without
-  altering its text (see "Simplified" and "Revised" below).
+  2018; the Trust corrected that name to "Revised BSD License" on 2021-09-21,
+  stating that the text itself was always the Revised BSD License and has not
+  changed (see "Simplified" and "Revised" below).
 
 ## License text — Revised BSD, TLP 5 Section 4.c
 
@@ -147,6 +155,22 @@ Redistribution and use in source and binary forms, with or without modification,
 - Neither the name of Internet Society, IETF or IETF Trust, nor the names of specific contributors, may be used to endorse or promote products derived from this software without specific prior written permission.
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## Two wordings for the same line
+
+The Trust's provisions use two different phrases for the copyright holder, and
+both appear in this repository, each where it belongs:
+
+- The notice each RFC prints — the line the first condition above requires
+  retaining — reads "the persons identified as **the document authors**". The
+  four lines quoted above are that notice, verbatim, for each document.
+- The BSD text in Section 4.c and the notification in Section 6.d read "the
+  persons identified as **authors of the code**". The three test files carry the
+  Section 6.d notification, so their copyright line uses that phrase.
+
+Neither is a paraphrase of the other; they are the two wordings the Trust itself
+prints. A reader comparing a test file against the RFC it cites will find the
+difference, which is why it is stated here rather than left to be noticed.
 
 ## How the notice requirement is met
 
@@ -168,11 +192,13 @@ produces no binaries that embed the values.
 
 RFC 5869 (2010), RFC 8323 (2018) and RFC 8613 (2019) ask for the "Simplified BSD
 License text as described in Section 4.e of the Trust Legal Provisions". That was
-the name in force when they were published. On 2021-09-21 the IETF Trust
-corrected the name to "Revised BSD License" and stated that the license text
-itself is unchanged — the correction renames the license, it does not alter it.
-The text in this file is Section 4.c of TLP 5, the current expression of the same
-terms: <https://trustee.ietf.org/documents/trust-legal-provisions/tlp-5/>.
+the name printed when they were published. On 2021-09-21 the IETF Trust corrected
+it, noting that "in prior versions of these provisions, the software license was
+erroneously called the 'Simplified BSD License' rather than the 'Revised BSD
+License'" and that "the license text itself was always that of the Revised BSD
+License and has not changed". The text in this file is Section 4.c of TLP 5, the
+current expression of the same terms:
+<https://trustee.ietf.org/documents/trust-legal-provisions/tlp-5/>.
 
 ## Scope — what is not reproduced from an IETF document
 

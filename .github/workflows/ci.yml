@@ -45,9 +45,14 @@ jobs:
           # the notices file has to carry all four plus one copy of the
           # conditions.  Removing any of this is a licensing change, not a
           # cleanup.
+          #
+          # Two wordings are checked on purpose: the RFCs print "the document
+          # authors", while the Section 6.d notification the test files carry
+          # says "authors of the code".  Both are the Trust's own text; neither
+          # may drift into a paraphrase of the other.
           set -eu
           test -f THIRD-PARTY-NOTICES.md
-          grep -q 'Copyright (c) 2019 IETF Trust' THIRD-PARTY-NOTICES.md
+          grep -q 'Copyright (c) 2019 IETF Trust and the persons identified as the document authors' THIRD-PARTY-NOTICES.md
           grep -q 'Copyright (c) 2010 IETF Trust and the persons identified as the document authors' THIRD-PARTY-NOTICES.md
           grep -q 'Copyright (C) The Internet Society (2005)' THIRD-PARTY-NOTICES.md
           grep -q 'Copyright (c) 2018 IETF Trust and the persons identified as the document authors' THIRD-PARTY-NOTICES.md
@@ -58,12 +63,16 @@ jobs:
           grep -q 'AS IS' THIRD-PARTY-NOTICES.md
           grep -q 'Revised BSD License' packages/oscore/oscore_wbtest.mbt
           grep -q 'IETF Trust' packages/oscore/oscore_wbtest.mbt
+          grep -q 'Copyright (c) 2019 IETF Trust and the persons identified as authors of the' packages/oscore/oscore_wbtest.mbt
           grep -q 'RFC 5869' packages/crypto/crypto_wbtest.mbt
           grep -q 'RFC 4231' packages/crypto/crypto_wbtest.mbt
+          grep -q 'December 2005' packages/crypto/crypto_wbtest.mbt
           grep -q 'Copyright (C) The Internet Society (2005)' packages/crypto/crypto_wbtest.mbt
+          grep -q 'Copyright (c) 2010 IETF Trust and the persons identified as authors of the' packages/crypto/crypto_wbtest.mbt
           grep -q 'RFC 8323' packages/stream/stream_wbtest.mbt
           grep -q 'Copyright (c) 2018 IETF Trust' packages/stream/stream_wbtest.mbt
           grep -q 'Revised BSD License' packages/stream/stream_wbtest.mbt
+          grep -q 'Copyright (c) 2018 IETF Trust and the persons identified as authors of the' packages/stream/stream_wbtest.mbt
           grep -q 'cmd/demo/main.mbt' THIRD-PARTY-NOTICES.md
           grep -q 'THIRD-PARTY-NOTICES.md' README.md
 

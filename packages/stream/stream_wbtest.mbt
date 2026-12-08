@@ -14,8 +14,8 @@
 /// disclaimer and the copyright line RFC 8323 prints are in
 /// `THIRD-PARTY-NOTICES.md` at the repository root.
 
-// Copyright (c) 2018 IETF Trust and the persons identified as the document
-// authors. All rights reserved.
+// Copyright (c) 2018 IETF Trust and the persons identified as authors of the
+// code. All rights reserved.
 //
 // Redistribution and use in source and binary forms, with or without
 // modification, is permitted pursuant to, and subject to the license terms

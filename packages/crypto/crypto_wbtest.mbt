@@ -8,7 +8,7 @@
 /// up at runtime.
 ///
 /// Two of the tests reproduce values published in IETF documents: HMAC-SHA-256
-/// from RFC 4231 (February 2005) and HKDF-SHA256 from RFC 5869 (May 2010).  Both
+/// from RFC 4231 (December 2005) and HKDF-SHA256 from RFC 5869 (May 2010).  Both
 /// print their test values as tables, and a table of values is a Code Component
 /// under the IETF Trust's list, so those values carry the Trust's Revised BSD
 /// License rather than this repository's Apache-2.0.
@@ -19,8 +19,8 @@
 /// repository root; the lines differ per document because RFC 4231 predates the
 /// Trust Legal Provisions and prints the Internet Society's 2005 statement.
 
-// Copyright (c) 2010 IETF Trust and the persons identified as the document
-// authors. All rights reserved.
+// Copyright (c) 2010 IETF Trust and the persons identified as authors of the
+// code. All rights reserved.
 //
 // Redistribution and use in source and binary forms, with or without
 // modification, is permitted pursuant to, and subject to the license terms
@@ -28,7 +28,7 @@
 // Trust's Legal Provisions Relating to IETF Documents
 // (https://trustee.ietf.org/license-info).
 //
-// The HMAC-SHA-256 values are from RFC 4231 (February 2005), which prints:
+// The HMAC-SHA-256 values are from RFC 4231 (December 2005), which prints:
 // Copyright (C) The Internet Society (2005).  That document predates the Trust
 // Legal Provisions; the values are reproduced under the statement it prints
 // (BCP 78) and, in addition, under the Revised BSD conditions above.
