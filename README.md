@@ -401,7 +401,7 @@ moon test --target native    # needs a C toolchain; opens real sockets
 
 | 文件 | 来源 | 复制的内容 |
 |---|---|---|
-| `packages/oscore/oscore_wbtest.mbt` | RFC 8613（2019） | 附录 C 的 C.1–C.5、C.7、C.8 |
+| `packages/oscore/oscore_wbtest.mbt` | RFC 8613（2019） | 附录 C 的 C.1–C.5、C.7、C.8（`cmd/demo` 另复用 C.1 的主密钥与盐作输入） |
 | `packages/crypto/crypto_wbtest.mbt` | RFC 5869（2010） | 附录 A.1 的 IKM、salt、info、L、PRK、OKM |
 | `packages/crypto/crypto_wbtest.mbt` | RFC 4231（2005） | 用例 2 与 6 的 key、data、HMAC-SHA-256 值 |
 

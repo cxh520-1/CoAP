@@ -781,6 +781,7 @@ bash tools/interop/libcoap.sh
 | Scope 重写 | 同上 | 删去「2015 才引入」的错误依据；逐条列出**未**复制的四类：本实现自编码的 RFC 7252 报文字节、RFC 8323 图 5 的三字节帧（本编码器输出）、NIST FIPS 197 / 180-4 的向量（美国政府作品，无版权）、本地用 Python 计算的 TLS 1.2 PRF 与密钥块向量 |
 | README | 「许可」一节 | 由「一处例外」改为三行表（文件 / 来源 / 复制内容）+ Code Components 定义 + TLP 4.0 与 4231 的处理方式 |
 | 申报书 | 末段 | 同上，一段话写明三组材料、依据、两个文件头部的通知与 Scope |
+| 声明文件补记 | `THIRD-PARTY-NOTICES.md` + README | 复查发现 `cmd/demo/main.mbt` 也以 RFC 8613 C.1 的主密钥与盐作输入，补进声明表与 README 表，并写明输入来自文档、其后打印的字节是自算 |
 | CI | `License notices are present` | 增加断言：2010 版权行、2005 版权行、`Code Components 3.0`、`TLP 4.0`、`crypto_wbtest.mbt` 内含 RFC 5869 与 RFC 4231 |
 
 范围判断：不删向量（删掉就失去「与规范逐值一致」的证据），不申请替代授权（TLP 4 §4.b 与 RFC 4231 自带的 BCP 78 声明都不需要另行请求），不改 Apache-2.0 主许可。

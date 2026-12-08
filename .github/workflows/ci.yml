@@ -58,6 +58,7 @@ jobs:
           grep -q 'RFC 5869' packages/crypto/crypto_wbtest.mbt
           grep -q 'RFC 4231' packages/crypto/crypto_wbtest.mbt
           grep -q 'Copyright (C) The Internet Society (2005)' packages/crypto/crypto_wbtest.mbt
+          grep -q 'cmd/demo/main.mbt' THIRD-PARTY-NOTICES.md
           grep -q 'THIRD-PARTY-NOTICES.md' README.md
 
       - name: Security policy points somewhere

@@ -9,6 +9,7 @@ notification that TLP 5, Section 6.d allows in place of the whole text.
 | File | Document | Reproduced |
 |---|---|---|
 | `packages/oscore/oscore_wbtest.mbt` | RFC 8613, June 2019 | Appendix C vectors C.1, C.2, C.3, C.4, C.5, C.7, C.8 |
+| `cmd/demo/main.mbt` | RFC 8613, June 2019 | C.1's master secret and master salt, used as inputs |
 | `packages/crypto/crypto_wbtest.mbt` | RFC 5869, May 2010 | Appendix A.1: IKM, salt, info, L, PRK, OKM |
 | `packages/crypto/crypto_wbtest.mbt` | RFC 4231, February 2005 | Test cases 2 and 6: key, data, HMAC-SHA-256 value |
 
@@ -26,6 +27,11 @@ one copy of the conditions that apply to all three.
   nonce, a swapped key, a missing flag or an extra byte in the AAD fails as a
   byte mismatch, instead of passing as a vague "does not decrypt" at runtime.
 - **Not reproduced:** no code, and no other part of the document.
+- **Also present in `cmd/demo/main.mbt`:** the demonstration builds its OSCORE
+  context from C.1's master secret and master salt so that the printed bytes can
+  be compared with the appendix by anyone who has it open. The secret and the
+  salt are the document's values; every byte printed after them is this
+  implementation's output.
 
 The copyright line the document prints:
 
