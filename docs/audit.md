@@ -587,7 +587,7 @@ bash tools/interop/libcoap.sh
 | # | 申报书声明 | 判断 | 证据 |
 |---|---|---|---|
 | 46 | 12 个包、173 项测试、161 三后端、12 native（5 UDP / 7 TCP，2 TLS / 2 DTLS） | 符合 | 脚本按包统计 172 个测试块 + 根包 1 个（`README.mbt.md` 的 `mbt check` 由根 `moon.pkg` 的 `for "test"` 导入执行）= 173；`tcp` 7 例（5 + 2 TLS）、`udp` 5 例（3 + 2 DTLS）；CI 三后端各 161、native 173 |
-| 47 | 15891 行（库 10786 / 演示与驱动 1178 / 测试 3927） | 符合 | 脚本统计（`packages/**` 非测试 10786、测试 3927、`cmd/**` 1178；含空行与注释）。比 12-05 核对的 15876 / 3912 多 15 行，全部是 §6.d 通知的注释，见 §十二 |
+| 47 | 15891 行（库 10786 / 演示与驱动 1178 / 测试 3927）；§十五 再 +26 行注释后为 15917 / 3953 | 符合 | 脚本统计（`packages/**` 非测试 10786、测试 3927、`cmd/**` 1178；含空行与注释）。比 12-05 核对的 15876 / 3912 多 15 行，全部是 §6.d 通知的注释，见 §十二 |
 | 48 | 有效代码 11624 行，其中库 7447 | 符合 | 同脚本，排除空行与以 `//` 开头的行 |
 | 49 | CI 覆盖 fmt、`check --deny-warn`（默认与 native）、三后端 test、native test、两个回环 demo、四组互通 | 符合 | `.github/workflows/ci.yml` 当时共 30 步，run `47520356570` 逐步全绿；2026-12-07 因许可检查增至 31 步，run `47752894485` 逐步全绿 |
 | 50 | 四份记录：`docs/demo.txt`、`docs/demo-udp.txt`、`docs/interop.txt`、`docs/interop-secure.txt` | 符合 | 四个文件均在仓库；demo 由本次运行逐字节复现，demo-udp 由 CI 归一端口后比对 |
@@ -676,7 +676,7 @@ bash tools/interop/libcoap.sh
 
 - **不重写向量**：为规避许可而把官方向量换成自造向量，等于删掉「与规范逐值一致」这条证据，问题从许可转移到验收，不划算。
 - **不申请替代授权**：§4.c 已直接授予 Revised BSD，无需另行请求；驳回原文也把「替代授权」列为可选项而非必需。
-- **其他 RFC 的引用**：测试里的报文字节是本实现按 RFC 7252 自己编码的（`/sensors/temp` 的请求与响应、ETag 为 `SHA-256("21.5 C")` 前 4 字节），没有逐字复制 RFC 7252 的示例；另引 RFC 4231 / 5869 的数值向量。这三份文档都没有指定 Code Components（该机制由 TLP 在 2015 年引入，它们均早于此），所以那里出现的是协议自己的编码与算法取值，不是代码。
+- **其他 RFC 的引用**：测试里的报文字节是本实现按 RFC 7252 自己编码的（`/sensors/temp` 的请求与响应、ETag 为 `SHA-256("21.5 C")` 前 4 字节），没有逐字复制 RFC 7252 的示例；另引 RFC 4231 / 5869 的数值向量。本节初稿写的是「这三份文档都没有指定 Code Components，该机制由 TLP 在 2015 年引入」，**这句话是错的**：RFC 5869 正文印着 `Code Components extracted from this document must include Simplified BSD License text as described in Section 4.e`，而 Code Components 3.0 早在 2009-04-23 就把 tables of values 列入其中。第二轮驳回指出了这一点，更正见 §十五。
 - **未覆盖**：若将来把测试向量编译进发布产物（例如把向量做成公开的二进制样例），二进制分发条款的履行方式需要在打包脚本里显式附上声明文件；当前仓库不产出这类产物。
 
 ## 十三、安全策略文件（2026-12-07）
@@ -747,3 +747,50 @@ bash tools/interop/libcoap.sh
 | `docs/proposal.md` 与桌面提交版 | 逐字节相同（`cmp`） |
 | 残留检查 | 两份对外文档中「对方」「差距」「结构上不可能」「不是转述」「重复劳动」零命中 |
 | 代码 | 未改动 |
+
+## 十五、第二轮驳回：RFC 5869 与 RFC 4231 的通知缺项（2026-12-08）
+
+### 15.1 驳回原文拆成四条
+
+| # | 声明 | 核查 | 判断 |
+|---|---|---|---|
+| 1 | `crypto_wbtest.mbt` 复制 RFC 5869 A.1 整组输入与 PRK/OKM，却无 2010 IETF 版权 / BSD 通知 | 该文件 67–81 行：IKM 22 字节 `0x0b`、salt、info、L=42、PRK、OKM，与 A.1 逐值相同；文件头当时无任何 IETF 通知 | **不符合** |
+| 2 | 声明文件只覆盖 RFC 8613 的 2019 材料，并在 Scope 明确排除 RFC 5869 | `THIRD-PARTY-NOTICES.md` 旧版 Scope：「the provision was introduced … in 2015 … not licensed code」 | **不符合** |
+| 3 | TLP 4 §4.b / §4.e 与 Code Components 3.0（含 tables of values）当时已要求保留通知 | 见 15.2 的三条核对；上一轮「2015 才引入」的说法是错的 | **不符合（我方错误）** |
+| 4 | RFC 4231 用例未保留 2005 版权及适用通知 | 该文件 41–64 行：case 2 与 case 6 的 key/data/MAC 与 RFC 4231 §4.3、§4.7 逐字相同；当时无 2005 版权行 | **不符合** |
+
+结论：四条都成立，且第 3 条推翻的是上一轮自己写下的依据。上一轮只说 RFC 8613，是因为当时只查了「文档正文有没有 Code Components 那句话」，没有查 Trust 对 Code Components 的定义本身。
+
+### 15.2 依据核对（本轮逐条查原文）
+
+| 事实 | 出处 |
+|---|---|
+| RFC 5869 的版权段含 `Code Components extracted from this document must include Simplified BSD License text as described in Section 4.e of the Trust Legal Provisions and are provided without warranty as described in the Simplified BSD License.` | RFC 5869 第一页 Copyright Notice（`rfc-editor.org/rfc/rfc5869.txt`），2010-05 |
+| TLP 4.0 在 2010-05 有效：2009-12-28 发布并生效，2015-03-25 被 5.0 取代 | IETF Trust「Trust Legal Provisions」页的 TLP Archive 表 |
+| Code Components 3.0（2009-04-23 生效）把 **tables of values** 与 ABNF、ASN.1、MIB、TLS 表述语法、XML、程序代码、YANG、JSON、CBOR 并列为 Code Component | `trustee.ietf.org/documents/trust-legal-provisions/code-components-list-3/` |
+| RFC 4231（2005-02）只有 Full Copyright Statement：`Copyright (C) The Internet Society (2005).` + 「subject to … BCP 78」+ AS IS 段；全文没有 Code Components 一词，也没有 BSD 正文 | RFC 4231 首页与文末（`rfc-editor.org/rfc/rfc4231.txt`） |
+
+因此 RFC 5869 走「文档自带的 Code Components 条款 → TLP 4 §4.b 授权 / §4.e 通知」；RFC 4231 走「它自己印的 2005 版权与 BCP 78 声明」，并额外叠加同一套 Revised BSD 条件，使两种读者（认为 BCP 78 单独适用者、认为 Trust 现行条款适用者）都能在文件里找到通知与条件。
+
+### 15.3 整改
+
+| 动作 | 位置 | 内容 |
+|---|---|---|
+| 声明文件重写 | `THIRD-PARTY-NOTICES.md` | 表头列出三组材料（8613 / 5869 / 4231）与各自复制的范围；三份文档各自的版权行逐字保留（2019「authors of the code」、2010「document authors」、2005「The Internet Society」）；TLP 4.0 的生效与废止日期、4.b/4.e 的对应、Code Components 3.0 的 tables of values 条目各写明；条件与免责声明只留一份，注明三行版权分属三份文档 |
+| 源文件通知 | `packages/crypto/crypto_wbtest.mbt` 头部 | 与 `oscore_wbtest.mbt` 同构：TLP 5 §6.d 通知（2010 版权行）+ RFC 4231 的 2005 版权行与 BCP 78 说明 + 指向声明文件 |
+| Scope 重写 | 同上 | 删去「2015 才引入」的错误依据；逐条列出**未**复制的四类：本实现自编码的 RFC 7252 报文字节、RFC 8323 图 5 的三字节帧（本编码器输出）、NIST FIPS 197 / 180-4 的向量（美国政府作品，无版权）、本地用 Python 计算的 TLS 1.2 PRF 与密钥块向量 |
+| README | 「许可」一节 | 由「一处例外」改为三行表（文件 / 来源 / 复制内容）+ Code Components 定义 + TLP 4.0 与 4231 的处理方式 |
+| 申报书 | 末段 | 同上，一段话写明三组材料、依据、两个文件头部的通知与 Scope |
+| CI | `License notices are present` | 增加断言：2010 版权行、2005 版权行、`Code Components 3.0`、`TLP 4.0`、`crypto_wbtest.mbt` 内含 RFC 5869 与 RFC 4231 |
+
+范围判断：不删向量（删掉就失去「与规范逐值一致」的证据），不申请替代授权（TLP 4 §4.b 与 RFC 4231 自带的 BCP 78 声明都不需要另行请求），不改 Apache-2.0 主许可。
+
+### 15.4 验证
+
+| 项 | 结果 |
+|---|---|
+| 本地 `moon fmt --check` | 通过（新增内容全在注释与文档） |
+| 本地 `moon test`（wasm） | 161/161，与整改前同数 |
+| 指标 | 总行数 15891 → 15917、测试文件 3927 → 3953，全部是 §6.d 通知新增的 26 行注释；有效代码 11624 不变；申报书同步改为 15917 / 3953 |
+| 残留检查 | 全仓库 `2015 年引入` 零命中；`THIRD-PARTY-NOTICES.md` 中含 `RFC 5869`、`RFC 4231`、两行版权、条件与免责声明 |
+| CI | 见提交后的 run；`License notices are present` 已扩展为 1 条文件存在检查加 13 条 grep |

@@ -39,17 +39,25 @@ jobs:
 
       - name: License notices are present
         run: |
-          # The OSCORE vectors are Code Components extracted from RFC 8613, so
-          # the repository ships the IETF Trust's BSD text, and the file that
-          # carries the vectors carries the TLP 5 Section 6.d notification too.
-          # Removing either is a licensing change, not a cleanup.
+          # Three sets of vectors are reproduced from IETF documents: RFC 8613
+          # appendix C, RFC 5869 appendix A.1 and RFC 4231 cases 2 and 6.  Each
+          # document prints its own copyright line, so the notices file has to
+          # carry all three plus one copy of the conditions.  Removing any of
+          # this is a licensing change, not a cleanup.
           set -eu
           test -f THIRD-PARTY-NOTICES.md
           grep -q 'Copyright (c) 2019 IETF Trust' THIRD-PARTY-NOTICES.md
+          grep -q 'Copyright (c) 2010 IETF Trust and the persons identified as the document authors' THIRD-PARTY-NOTICES.md
+          grep -q 'Copyright (C) The Internet Society (2005)' THIRD-PARTY-NOTICES.md
+          grep -q 'tables of values' THIRD-PARTY-NOTICES.md
+          grep -q 'TLP 4.0' THIRD-PARTY-NOTICES.md
           grep -q 'Neither the name of Internet Society' THIRD-PARTY-NOTICES.md
           grep -q 'AS IS' THIRD-PARTY-NOTICES.md
           grep -q 'Revised BSD License' packages/oscore/oscore_wbtest.mbt
           grep -q 'IETF Trust' packages/oscore/oscore_wbtest.mbt
+          grep -q 'RFC 5869' packages/crypto/crypto_wbtest.mbt
+          grep -q 'RFC 4231' packages/crypto/crypto_wbtest.mbt
+          grep -q 'Copyright (C) The Internet Society (2005)' packages/crypto/crypto_wbtest.mbt
           grep -q 'THIRD-PARTY-NOTICES.md' README.md
 
       - name: Security policy points somewhere
