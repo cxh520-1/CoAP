@@ -397,16 +397,17 @@ moon test --target native    # needs a C toolchain; opens real sockets
 
 项目代码采用 Apache-2.0，见 `LICENSE`。
 
-例外写在 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)：三组从 IETF 文档复制的测试向量按 IETF Trust 的 Revised BSD License 分发，不适用 Apache-2.0。
+例外写在 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)：四组从 IETF 文档复制的值按 IETF Trust 的 Revised BSD License 分发，不适用 Apache-2.0。
 
 | 文件 | 来源 | 复制的内容 |
 |---|---|---|
 | `packages/oscore/oscore_wbtest.mbt` | RFC 8613（2019） | 附录 C 的 C.1–C.5、C.7、C.8（`cmd/demo` 另复用 C.1 的主密钥与盐作输入） |
 | `packages/crypto/crypto_wbtest.mbt` | RFC 5869（2010） | 附录 A.1 的 IKM、salt、info、L、PRK、OKM |
 | `packages/crypto/crypto_wbtest.mbt` | RFC 4231（2005） | 用例 2 与 6 的 key、data、HMAC-SHA-256 值 |
+| `packages/stream/stream_wbtest.mbt` | RFC 8323（2018） | 图 5 的帧 `01 43 7f`，断言为 `01437f` |
 
-依据是 IETF Trust 对「Code Components」的定义——ABNF、ASN.1、MIB、TLS 表述语法、XML 模式、**tables of values**、程序代码、YANG、JSON、CBOR（[Code Components 3.0](https://trustee.ietf.org/documents/trust-legal-provisions/code-components-list-3/)，2009-04-23 生效）。三份文档的两份（RFC 5869、RFC 8613）在正文里写明「Code Components extracted from this document must include … as described in Section 4.e of the Trust Legal Provisions」；RFC 5869 出版时在效的是 TLP 4.0（2009-12-28 生效、2015-03-25 废止），§4.b 授权、§4.e 规定通知，TLP 5.0 沿用同一结构。RFC 4231（2005）早于 TLP，正文没有这句话，因此它的 2005 年版权声明按原文复制，并叠加同一套 Revised BSD 条件。
+依据是 IETF Trust 对「Code Components」的定义——ABNF、ASN.1、MIB、TLS 表述语法、XML 模式、**tables of values**、程序代码、YANG、JSON、CBOR（[Code Components 3.0](https://trustee.ietf.org/documents/trust-legal-provisions/code-components-list-3/)，2009-04-23 生效）。四份文档的三份（RFC 5869、RFC 8323、RFC 8613）在正文里写明「Code Components extracted from this document must include … as described in Section 4.e of the Trust Legal Provisions」；RFC 5869 出版时在效的是 TLP 4.0（2009-12-28 生效、2015-03-25 废止），§4.b 授权、§4.e 规定通知；RFC 8613 与 RFC 8323 出版时在效的是 TLP 5.0，§4.c 授权、§4.e 允许「BSD 正文」或「§6.d 图例」择一。RFC 4231（2005）早于 TLP，正文没有这句话，因此它的 2005 年版权声明按原文复制，并叠加同一套 Revised BSD 条件。
 
-§4.e 允许「完整许可正文」或「§6.d 简短通知」二者择一，这里两者都在：完整正文、三份文档各自的版权行、三项条件与免责声明在 `THIRD-PARTY-NOTICES.md`，§6.d 通知在两个测试文件的头部。RFC 5869 与 RFC 8613 里印的是 "Simplified BSD License"，那是出版时的措辞；IETF Trust 已于 2021-09-21 更正为 Revised BSD，并说明许可正文未改。
+TLP 允许「完整许可正文」或「§6.d 简短通知」二者择一，这里两者都在：完整正文、四份文档各自的版权行、三项条件与免责声明在 `THIRD-PARTY-NOTICES.md`，§6.d 通知在三个测试文件的头部，且各文件头上的版权行与文档所印逐字相同。RFC 5869、RFC 8323 与 RFC 8613 里印的是 "Simplified BSD License"，那是出版时的措辞；IETF Trust 已于 2021-09-21 更正为 Revised BSD，并说明许可正文未改。
 
-不属于这三组的部分（本实现自编码的 RFC 7252 报文字节、RFC 8323 图 5 的三字节帧、NIST FIPS 197 / 180-4 的向量、本地计算的 TLS PRF 向量）在声明文件的 Scope 一节逐条写明来源。
+不属于这四组的部分（本实现自编码的 RFC 7252 报文字节、NIST FIPS 197 / 180-4 的向量、本地计算的 TLS PRF 向量）在声明文件的 Scope 一节逐条写明来源。

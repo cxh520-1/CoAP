@@ -1,4 +1,29 @@
 ///|
+/// RFC 8323 framing, signalling and connection lifecycle.
+///
+/// The one value in this file that comes from the document is the frame in
+/// figure 5: `01 43 7f`.  It is what the figure prints and what this encoder
+/// emits for that message, which is the point of asserting it — a wrong length
+/// field, a wrong token length or a stray option marker shows up here, where the
+/// specification leaves nothing to interpret.
+///
+/// Those octets are a table of values, which the IETF Trust lists as a Code
+/// Component, so they carry the Trust's Revised BSD License rather than this
+/// repository's Apache-2.0.  The notification below is the one TLP 5, Section
+/// 6.d allows in place of the whole text; the whole text, the conditions, the
+/// disclaimer and the copyright line RFC 8323 prints are in
+/// `THIRD-PARTY-NOTICES.md` at the repository root.
+
+// Copyright (c) 2018 IETF Trust and the persons identified as the document
+// authors. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, is permitted pursuant to, and subject to the license terms
+// contained in, the Revised BSD License set forth in Section 4.c of the IETF
+// Trust's Legal Provisions Relating to IETF Documents
+// (https://trustee.ietf.org/license-info).
+
+///|
 fn payload_of(n : Int32) -> Bytes {
   let out : Array[Byte] = []
   for i in 0..<n {

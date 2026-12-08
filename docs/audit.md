@@ -587,7 +587,7 @@ bash tools/interop/libcoap.sh
 | # | 申报书声明 | 判断 | 证据 |
 |---|---|---|---|
 | 46 | 12 个包、173 项测试、161 三后端、12 native（5 UDP / 7 TCP，2 TLS / 2 DTLS） | 符合 | 脚本按包统计 172 个测试块 + 根包 1 个（`README.mbt.md` 的 `mbt check` 由根 `moon.pkg` 的 `for "test"` 导入执行）= 173；`tcp` 7 例（5 + 2 TLS）、`udp` 5 例（3 + 2 DTLS）；CI 三后端各 161、native 173 |
-| 47 | 15891 行（库 10786 / 演示与驱动 1178 / 测试 3927）；§十五 再 +26 行注释后为 15917 / 3953 | 符合 | 脚本统计（`packages/**` 非测试 10786、测试 3927、`cmd/**` 1178；含空行与注释）。比 12-05 核对的 15876 / 3912 多 15 行，全部是 §6.d 通知的注释，见 §十二 |
+| 47 | 15891 行（库 10786 / 演示与驱动 1178 / 测试 3927）；§十五 再 +26 行注释后为 15917 / 3953，§十六 再 +25 行后为 15942 / 3978 | 符合 | 脚本统计（`packages/**` 非测试 10786、测试 3978、`cmd/**` 1178；含空行与注释）。比 12-05 核对的 15876 / 3912 多 66 行，全部是 §6.d 通知的注释，见 §十二、§十五、§十六 |
 | 48 | 有效代码 11624 行，其中库 7447 | 符合 | 同脚本，排除空行与以 `//` 开头的行 |
 | 49 | CI 覆盖 fmt、`check --deny-warn`（默认与 native）、三后端 test、native test、两个回环 demo、四组互通 | 符合 | `.github/workflows/ci.yml` 当时共 30 步，run `47520356570` 逐步全绿；2026-12-07 因许可检查增至 31 步，run `47752894485` 逐步全绿 |
 | 50 | 四份记录：`docs/demo.txt`、`docs/demo-udp.txt`、`docs/interop.txt`、`docs/interop-secure.txt` | 符合 | 四个文件均在仓库；demo 由本次运行逐字节复现，demo-udp 由 CI 归一端口后比对 |
@@ -778,7 +778,7 @@ bash tools/interop/libcoap.sh
 |---|---|---|
 | 声明文件重写 | `THIRD-PARTY-NOTICES.md` | 表头列出三组材料（8613 / 5869 / 4231）与各自复制的范围；三份文档各自的版权行逐字保留（2019「authors of the code」、2010「document authors」、2005「The Internet Society」）；TLP 4.0 的生效与废止日期、4.b/4.e 的对应、Code Components 3.0 的 tables of values 条目各写明；条件与免责声明只留一份，注明三行版权分属三份文档 |
 | 源文件通知 | `packages/crypto/crypto_wbtest.mbt` 头部 | 与 `oscore_wbtest.mbt` 同构：TLP 5 §6.d 通知（2010 版权行）+ RFC 4231 的 2005 版权行与 BCP 78 说明 + 指向声明文件 |
-| Scope 重写 | 同上 | 删去「2015 才引入」的错误依据；逐条列出**未**复制的四类：本实现自编码的 RFC 7252 报文字节、RFC 8323 图 5 的三字节帧（本编码器输出）、NIST FIPS 197 / 180-4 的向量（美国政府作品，无版权）、本地用 Python 计算的 TLS 1.2 PRF 与密钥块向量 |
+| Scope 重写 | 同上 | 删去「2015 才引入」的错误依据；逐条列出**未**复制的四类：本实现自编码的 RFC 7252 报文字节、RFC 8323 图 5 的三字节帧（本编码器输出，§十六 起改归 RFC 8323 通知）、NIST FIPS 197 / 180-4 的向量（美国政府作品，无版权）、本地用 Python 计算的 TLS 1.2 PRF 与密钥块向量 |
 | README | 「许可」一节 | 由「一处例外」改为三行表（文件 / 来源 / 复制内容）+ Code Components 定义 + TLP 4.0 与 4231 的处理方式 |
 | 申报书 | 末段 | 同上，一段话写明三组材料、依据、两个文件头部的通知与 Scope |
 | 声明文件补记 | `THIRD-PARTY-NOTICES.md` + README | 复查发现 `cmd/demo/main.mbt` 也以 RFC 8613 C.1 的主密钥与盐作输入，补进声明表与 README 表，并写明输入来自文档、其后打印的字节是自算 |
@@ -795,3 +795,41 @@ bash tools/interop/libcoap.sh
 | 指标 | 总行数 15891 → 15917、测试文件 3927 → 3953，全部是 §6.d 通知新增的 26 行注释；有效代码 11624 不变；申报书同步改为 15917 / 3953 |
 | 残留检查 | 全仓库 `2015 年引入` 零命中；`THIRD-PARTY-NOTICES.md` 中含 `RFC 5869`、`RFC 4231`、两行版权、条件与免责声明 |
 | CI | 提交 `3352aad` 的 run `48032163766` 全绿；`License notices are present` 已扩展为 1 条文件存在检查加 13 条 grep，首次运行即通过 |
+
+## 十六、补 RFC 8323 的通知（2026-12-08）
+
+### 16.1 为什么补
+
+第二轮整改把 RFC 8323 图 5 的三字节帧写在 Scope 的「未复制」一侧，理由是「这三个字节是本编码器对图中那条消息的输出」。这句话本身没错——编码器确实会生成 `01437f`——但图 5 印的也是这三个字节，属于「值表」而非「独立得出的结论」。评审若按同一把尺子量，会把这条列为第四处边界：同一个 `01437f`，既可以解释为自算结果，也可以解释为文档给出的值。与其留一个需要解释的边界，不如按 RFC 5869 的同一格式补一节通知：多二十几行注释，不影响代码。
+
+### 16.2 依据
+
+| 事实 | 出处 |
+|---|---|
+| RFC 8323（2018-02）版权段：`Copyright (c) 2018 IETF Trust and the persons identified as the document authors. All rights reserved.` + 「subject to BCP 78 …」+ `Code Components extracted from this document must include Simplified BSD License text as described in Section 4.e of the Trust Legal Provisions …` | RFC 8323 首页 Copyright Notice（`rfc-editor.org/rfc/rfc8323.txt`）；页眉日期 February 2018，与版权行年份一致 |
+| 2018-02 在效的是 TLP 5.0（2015-03-25 生效）：§4.c 为 Revised BSD 许可正文、§4.e 允许「全文」或「§6.d 图例」择一、§4.d 为署名请求 | `trustee.ietf.org/documents/trust-legal-provisions/tlp-5/`（本轮抓取，逐条核对节号） |
+| 图 5 把消息写成字节序列，属 **tables of values**，按 Code Components 3.0 是 Code Component | `code-components-list-3/`，与 §15.2 同一条 |
+
+与 RFC 5869 的差别只在 TLP 版本：5869（2010）适用 TLP 4.0 的 §4.b / §4.e，8323（2018）适用 TLP 5.0 的 §4.c / §4.e。两版 §4.e 都是通知条款，所以两份文档正文里印的「Section 4.e」指的都是同一件事。
+
+### 16.3 整改
+
+| 动作 | 位置 | 内容 |
+|---|---|---|
+| 声明文件新增一节 | `THIRD-PARTY-NOTICES.md` | 「RFC 8323 — CoAP over TCP, TLS, and WebSockets」：复制的范围（图 5 的 `01 43 7f`）、理由（该图是文档唯一把帧布局钉到字节的地方）、未复制的范围（无代码、无 ABNF、无表）；2018 版权行与 BCP 78 段逐字保留；TLP 5.0 的 §4.c / §4.e / §6.d 与 2021 年更名各写明 |
+| 表头与计数 | 同上 | 材料表加第四行；「two test files」改为「test files」并列出 `stream_wbtest.mbt`；条件与免责声明一节由「三份文档」改为「四份文档」 |
+| 源文件通知 | `packages/stream/stream_wbtest.mbt` 头部 | 与另两个测试文件同构：说明图中字节与编码器输出一致、属 tables of values、TLP 5 §6.d 通知（2018 版权行）+ 指向声明文件 |
+| 版权行逐字校准 | `packages/oscore/oscore_wbtest.mbt`、`packages/crypto/crypto_wbtest.mbt` | 自查发现两处与文档所印不逐字：8613 原文是「the persons identified as **the** authors of the code」，上一版漏了 `the`；5869 原文是「**the document authors**」，上一版沿用了「authors of the code」。两处均改为逐字 |
+| Scope | `THIRD-PARTY-NOTICES.md` | RFC 8323 条目由「未复制」改为「该图由上面的通知覆盖；无 ABNF、无表、无代码，也不用它别的例子」 |
+| README 与申报书 | `README.md`、`README.mbt.md`、`docs/proposal.md`（与桌面副本逐字节相同） | 三组改四组、两行表改四行表、TLP 4.0 与 TLP 5.0 分述、文件头通知改为三个、计数 15917 / 3953 → 15942 / 3978 |
+| CI | `License notices are present` | 加 5 条断言：2018 版权行（声明文件）、`TLP 5.0`、`stream_wbtest.mbt` 含 `RFC 8323` / 2018 版权行 / `Revised BSD License`；共 1 条 `test -f` 加 18 条 grep |
+
+### 16.4 验证
+
+| 项 | 结果 |
+|---|---|
+| 本地 `moon fmt --check` | 通过 |
+| 本地 `moon check --deny-warn` | 通过 |
+| 本地 `moon test`（wasm） | 161/161，与整改前同数（只增注释） |
+| 指标 | 总行数 15917 → 15942、测试文件 3953 → 3978，全部是 §6.d 通知的 25 行注释；有效代码 11624 不变；申报书同步改为 15942 / 3978 |
+| 残留检查 | 全仓库不再有「RFC 8323 图 5 … 未复制」的表述；三份通知的版权行与三份文档逐字比对一致 |

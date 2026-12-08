@@ -19,8 +19,8 @@
 /// repository root; the lines differ per document because RFC 4231 predates the
 /// Trust Legal Provisions and prints the Internet Society's 2005 statement.
 
-// Copyright (c) 2010 IETF Trust and the persons identified as authors of the
-// code. All rights reserved.
+// Copyright (c) 2010 IETF Trust and the persons identified as the document
+// authors. All rights reserved.
 //
 // Redistribution and use in source and binary forms, with or without
 // modification, is permitted pursuant to, and subject to the license terms

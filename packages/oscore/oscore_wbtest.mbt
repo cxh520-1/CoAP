@@ -13,8 +13,8 @@
 /// place of the whole text; the whole text, the conditions and the disclaimer
 /// are in `THIRD-PARTY-NOTICES.md` at the repository root.
 
-// Copyright (c) 2019 IETF Trust and the persons identified as authors of the
-// code. All rights reserved.
+// Copyright (c) 2019 IETF Trust and the persons identified as the authors of
+// the code. All rights reserved.
 //
 // Redistribution and use in source and binary forms, with or without
 // modification, is permitted pursuant to, and subject to the license terms

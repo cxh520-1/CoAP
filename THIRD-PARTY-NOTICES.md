@@ -3,7 +3,7 @@
 This repository is distributed under the Apache License, Version 2.0 (`LICENSE`),
 with one exception: the material listed below is reproduced from IETF documents.
 It carries the copyright line each document prints, the IETF Trust's Revised BSD
-License conditions and disclaimer, and — in the two test files that hold it — the
+License conditions and disclaimer, and — in the test files that hold it — the
 notification that TLP 5, Section 6.d allows in place of the whole text.
 
 | File | Document | Reproduced |
@@ -12,10 +12,12 @@ notification that TLP 5, Section 6.d allows in place of the whole text.
 | `cmd/demo/main.mbt` | RFC 8613, June 2019 | C.1's master secret and master salt, used as inputs |
 | `packages/crypto/crypto_wbtest.mbt` | RFC 5869, May 2010 | Appendix A.1: IKM, salt, info, L, PRK, OKM |
 | `packages/crypto/crypto_wbtest.mbt` | RFC 4231, February 2005 | Test cases 2 and 6: key, data, HMAC-SHA-256 value |
+| `packages/stream/stream_wbtest.mbt` | RFC 8323, February 2018 | Figure 5's frame: the three octets `01 43 7f`, asserted as `01437f` |
 
-Both test files open with that notification: `oscore_wbtest.mbt` for RFC 8613,
-`crypto_wbtest.mbt` for RFC 5869 and RFC 4231. Section "License text" below holds
-one copy of the conditions that apply to all three.
+Three test files open with that notification: `oscore_wbtest.mbt` for RFC 8613,
+`crypto_wbtest.mbt` for RFC 5869 and RFC 4231, `stream_wbtest.mbt` for RFC 8323.
+Section "License text" below holds one copy of the conditions that apply to all
+four documents.
 
 ## RFC 8613 — OSCORE
 
@@ -58,8 +60,9 @@ Which provisions that sentence points at:
   effect on 2009-12-28 and was obsoleted on 2015-03-25
   ([archive](https://trustee.ietf.org/documents/trust-legal-provisions/)). Its
   Section 4.b licenses Code Components and Section 4.e fixes the notice that has
-  to travel with them; TLP 5.0 keeps the same structure, so the same two
-  paragraphs apply today, at §4.b and §4.e of the current text.
+  to travel with them — the whole BSD text, or the legend in Section 6.d. TLP 5.0
+  keeps both obligations and renumbers the license to §4.c; §4.e and §6.d keep
+  their roles, so the sentence below still points at the notice clause.
 - **Code Components 3.0**, effective 2009-04-23, lists what counts as a Code
   Component: ABNF, ASN.1, MIB and PIB modules, TLS presentation syntax, XDR, XML
   schemas and DTDs, **tables of values**, programming code, YANG, JSON and CBOR
@@ -97,9 +100,42 @@ conditions below to the values taken from RFC 4231. A reader who holds that BCP
 78 alone governs, and a reader who holds that the Trust's current terms govern,
 both find the copyright line, the conditions and the disclaimer satisfied.
 
+## RFC 8323 — CoAP over TCP, TLS, and WebSockets
+
+- **Reproduced:** the frame in Figure 5 — a Non-confirmable message, code 2.03,
+  a one octet payload — whose printed bytes are `01 43 7f`, asserted as
+  `01437f`. Those same three octets are what this encoder emits for that
+  message, which is precisely what the assertion checks.
+- **Why:** the figure is the one place the document fixes a frame's byte layout
+  end to end, so a wrong length field, a wrong token length or a stray option
+  marker fails against it at the point where the specification leaves nothing to
+  interpret.
+- **Not reproduced:** no code, no ABNF and no table from the document.
+
+The copyright line the document prints, verbatim:
+
+> Copyright (c) 2018 IETF Trust and the persons identified as the document authors. All rights reserved.
+>
+> This document is subject to BCP 78 and the IETF Trust's Legal Provisions Relating to IETF Documents (https://trustee.ietf.org/license-info) in effect on the date of publication of this document. Please review these documents carefully, as they describe your rights and restrictions with respect to this document. Code Components extracted from this document must include Simplified BSD License text as described in Section 4.e of the Trust Legal Provisions and are provided without warranty as described in the Simplified BSD License.
+
+Which provisions that sentence points at:
+
+- **TLP 5.0** was the version in effect in February 2018 — it took effect on
+  2015-03-25 and superseded TLP 4.0
+  ([archive](https://trustee.ietf.org/documents/trust-legal-provisions/)). Its
+  Section 4.c licenses Code Components, Section 4.e allows either the whole text
+  or the legend in Section 6.d, and §6.d is that legend. No version change is
+  involved here, unlike RFC 5869 above.
+- The figure states its message as a sequence of octet values. **Code Components
+  3.0** lists **tables of values** among the Code Components, so the octets are
+  treated as one here rather than argued about.
+- The document's own wording says "Simplified BSD License", the name in force in
+  2018; the Trust renamed the license to "Revised BSD" on 2021-09-21 without
+  altering its text (see "Simplified" and "Revised" below).
+
 ## License text — Revised BSD, TLP 5 Section 4.c
 
-The three copyright lines above belong to the three documents; the conditions and
+The four copyright lines above belong to the four documents; the conditions and
 the disclaimer are common to all of them:
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -118,8 +154,9 @@ notification. Both are present for every document listed above:
 1. **Whole text:** this file — the copyright lines, the three conditions and the
    disclaimer.
 2. **Notification in the file that holds the material:**
-   `packages/oscore/oscore_wbtest.mbt` and `packages/crypto/crypto_wbtest.mbt`
-   open with it, so a file copied out of the repository is self-explanatory.
+   `packages/oscore/oscore_wbtest.mbt`, `packages/crypto/crypto_wbtest.mbt` and
+   `packages/stream/stream_wbtest.mbt` open with it, so a file copied out of the
+   repository is self-explanatory.
 
 Binary redistribution: the second condition above applies as written. A binary
 distribution of this library has to ship this file with it; the repository itself
@@ -144,9 +181,10 @@ borderline cases, stated so that no reader has to guess:
   implementation's own output for `/sensors/temp`; the ETag is the first four
   bytes of `SHA-256("21.5 C")`. No example from RFC 7252 is copied.
 - **RFC 8323 Figure 5** appears in `packages/stream/stream_wbtest.mbt` as the
-  assertion `01437f`: three octets, which are this encoder's output for the
-  message that figure describes (Non, 2.03, one octet payload). No Code
-  Component of RFC 8323 — no ABNF, no table — is reproduced.
+  assertion `01437f`: three octets, which are the frame the figure prints and
+  also this encoder's output for that message. That one figure is covered by the
+  RFC 8323 notice above; no ABNF, no table and no code from RFC 8323 is
+  reproduced, and no other example from it is used.
 - **FIPS 197 and FIPS 180-4** vectors in `packages/crypto` are NIST publications,
   which are works of the United States Government and are not subject to
   copyright in the United States. They are not IETF material and are not covered
