@@ -879,10 +879,11 @@ bash tools/interop/libcoap.sh
 
 `README` 的标准依据表与「边界」表、本文件 §四，都把 `TLS_PSK_WITH_AES_128_CCM_8` 的 nonce 写成「13 字节（4 + 8）」。4 + 8 = 12，13 与它自己的括号矛盾。RFC 6655 §3：salt `fixed_iv_length` 是 4 octets，`nonce_explicit` 是 8 octets，`CCMNonce` 结构为 `uint32 || uint64`，合计 **12 octets**，L = 15 − 12 = 3——`packages/tls/record.mbt:26` 的注释写的也是 12。三处均改为 12 字节（4 + 8）。DTLS 记录头 13 字节、握手头 12 字节是另一组数字，未动。
 
-### 17.5 两处遗漏
+### 17.5 两处遗漏与一处措辞
 
 - 「Simplified / Revised」一节列「谁会印 Simplified BSD 这几个字」时只写了 RFC 5869 与 RFC 8613，漏了同样这么印的 RFC 8323（2018）。已补。
 - RFC 5869 的节标题漏了文档标题末尾的 `(HKDF)`。已补。
+- `README` 标准依据表把 RFC 8323 的 `13 / 269 / 65805` 称作「三段扩展长度」，容易被读成上界。按原文这是三个扩展基数（分别接 8 / 16 / 32 位扩展），已改写并注明。
 
 ### 17.6 验证
 
@@ -891,4 +892,5 @@ bash tools/interop/libcoap.sh
 | 五处改动的落点 | `THIRD-PARTY-NOTICES.md`（8613 日期 ×2、TLP 4.0 节号、图 5 描述、Simplified 清单补 8323、5869 标题）；`README.md` 与 `README.mbt.md`（两处日期、两处 nonce、TLP 措辞）；`docs/proposal.md` 与桌面副本（TLP 措辞）；本文件（§四 的 nonce、§15.1/§15.2/§15.3 更正标记、§16.2 更正说明） |
 | 计数 | 只改文档与注释，MoonBit 行数不变：15942 / 3978 / 有效 11624 |
 | 复跑 | `moon fmt --check`、`moon check --deny-warn`、`moon test` 161/161；CI 断言本地复跑全绿 |
+| CI | 提交 `2ca7cbb` 的 run `48037114926` 全绿（含 1 条 `test -f` + 18 条 grep、native 与四组互通）；其后只改文档措辞与本节，不触碰代码 |
 | 同步 | `cmp` 确认两份 README、两份申报书逐字节相同 |

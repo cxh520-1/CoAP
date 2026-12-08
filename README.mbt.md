@@ -83,7 +83,7 @@ cmd/secure-interop    —               与 OpenSSL 双向握手：TLS 与 DTLS 
 | RFC 7959 | 2016-08 | Block1 / Block2、NUM/M/SZX、`2.31 Continue`、`4.08` 与 `4.13` 重协商、Size1 / Size2 |
 | RFC 7641 | 2015-09 | §2 `Observe` 选项、§3.4 乱序判定（2^23 与 128 秒）、§3.6 两种取消方式（RST 与 `Observe: 1`）、§4.1 服务端注册表、`obs` 链接属性 |
 | RFC 6690 | 2012-10 | §4.1 通用查询过滤（`href` 与任意 link 参数，尾部 `*` 为前缀匹配）、`/.well-known/core`、链接格式语法 |
-| RFC 8323 | 2018-02 | §3.2 TCP 帧（13 / 269 / 65805 三段扩展长度）、§3.3 CSM 必须为首帧、§3.4 连接健康、§5.3 CSM 与选项、§5.4–5.6 Ping / Pong / Release / Abort、§8 CoAP over TLS（复用同一套帧）；§6 BERT 不实现，见「明确不做」 |
+| RFC 8323 | 2018-02 | §3.2 TCP 帧（Len 的 13 / 269 / 65805 是三个扩展基数，分别接 8 / 16 / 32 位扩展）、§3.3 CSM 必须为首帧、§3.4 连接健康、§5.3 CSM 与选项、§5.4–5.6 Ping / Pong / Release / Abort、§8 CoAP over TLS（复用同一套帧）；§6 BERT 不实现，见「明确不做」 |
 | RFC 7967 | 2016-08 | `No-Response` 选项（编号 258）：按响应类抑制，2.xx / 4.xx / 5.xx 的位图 |
 | RFC 8613 | 2019-07 | OSCORE 选项、密钥派生、请求与响应封装、重放窗口；附录 C 的 C.1–C.5、C.7、C.8 共 7 组官方向量 |
 | RFC 5246 | 2008-08 | TLS 1.2 的记录层与握手消息编码、P_hash PRF、密钥块切分、Finished 校验值；只走 PSK 密钥交换 |
