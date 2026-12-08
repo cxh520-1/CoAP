@@ -969,3 +969,4 @@ RFC 8613 附录 C 有 C.1–C.8 八组向量，声明文件的表列 C.1–C.5�
 | 复跑 | `moon fmt --check`、`moon check --deny-warn`、`moon test` 161/161；24 项断言（1 条 `test -f` + 23 条 grep）本地按 `ci.yml` 逐条执行，全部通过 |
 | 同步 | `cmp` 确认两份 README、两份申报书逐字节相同 |
 | 未改动 | 测试断言、库代码、向量值——本轮没有任何 .mbt 的代码行变化，只有注释 |
+| CI | 提交 `826a3da` 与 `6796b85`（后者只改本段措辞）的 run `48041677412` 全绿：`License notices are present`（1 条 `test -f` + 23 条 grep）、`README.md must mirror README.mbt.md`、三后端与 native 测试、四组互通均通过 |
