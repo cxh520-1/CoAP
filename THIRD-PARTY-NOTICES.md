@@ -12,10 +12,9 @@ notification that TLP 5, Section 6.d allows in place of the whole text.
 | `packages/crypto/crypto_wbtest.mbt` | RFC 5869, May 2010 | Appendix A.1: IKM, salt, info, L, PRK, OKM |
 | `packages/crypto/crypto_wbtest.mbt` | RFC 4231, February 2005 | Test cases 2 and 6: key, data, HMAC-SHA-256 value |
 
-Two of these documents are also named in the notification at the top of
-`packages/crypto/crypto_wbtest.mbt`; `packages/oscore/oscore_wbtest.mbt` carries
-the same notification for RFC 8613. Section "License text" below holds one copy
-of the conditions that apply to all three.
+Both test files open with that notification: `oscore_wbtest.mbt` for RFC 8613,
+`crypto_wbtest.mbt` for RFC 5869 and RFC 4231. Section "License text" below holds
+one copy of the conditions that apply to all three.
 
 ## RFC 8613 — OSCORE
 

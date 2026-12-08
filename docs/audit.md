@@ -793,4 +793,4 @@ bash tools/interop/libcoap.sh
 | 本地 `moon test`（wasm） | 161/161，与整改前同数 |
 | 指标 | 总行数 15891 → 15917、测试文件 3927 → 3953，全部是 §6.d 通知新增的 26 行注释；有效代码 11624 不变；申报书同步改为 15917 / 3953 |
 | 残留检查 | 全仓库 `2015 年引入` 零命中；`THIRD-PARTY-NOTICES.md` 中含 `RFC 5869`、`RFC 4231`、两行版权、条件与免责声明 |
-| CI | 见提交后的 run；`License notices are present` 已扩展为 1 条文件存在检查加 13 条 grep |
+| CI | 提交 `3352aad` 的 run `48032163766` 全绿；`License notices are present` 已扩展为 1 条文件存在检查加 13 条 grep，首次运行即通过 |
