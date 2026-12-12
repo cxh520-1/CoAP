@@ -24,6 +24,25 @@ test "quickstart: one request and one response, no socket" {
 }
 ```
 
+## 安装
+
+已发布到 mooncakes，直接加依赖即可：
+
+```sh
+moon add cxh520-1/coap@0.1.0
+```
+
+按包引入，只取用得上的那几层：
+
+```moonbit
+import {
+  "cxh520-1/coap/packages/wire",
+  "cxh520-1/coap/packages/server",
+}
+```
+
+协议核心的十个包（`wire`、`blockwise`、`observe`、`cache`、`server`、`client`、`stream`、`crypto`、`oscore`、`tls`）是纯计算，不碰系统调用，wasm、wasm-gc、js、native 四个目标都能编；`packages/udp` 与 `packages/tcp` 只在 native 上有意义，它们要打开真实 socket。要在本仓库里跑测试、演示与互通，检出后直接 `moon check && moon test`。
+
 ## 为什么是 Sans-IO
 
 CoAP 的难点几乎都不在收发字节，而在状态机：重传定时器该如何退避、空 ACK 之后怎么等独立响应、分块的边界条件、订阅的序号该怎么比较。把这些逻辑写进 socket 回调里，就只能靠抓包来验证。
