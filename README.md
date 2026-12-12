@@ -29,7 +29,7 @@ test "quickstart: one request and one response, no socket" {
 已发布到 mooncakes，直接加依赖即可：
 
 ```sh
-moon add cxh520-1/coap@0.1.0
+moon add cxh520-1/coap@0.1.1
 ```
 
 按包引入，只取用得上的那几层：
