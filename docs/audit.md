@@ -1113,3 +1113,95 @@ RFC 8613 附录 C 有 C.1–C.8 八组向量，声明文件的表列 C.1–C.5�
 功能与代码结论完全一致（62 项判断未变），差别只有三处文档问题（①②③）与行号同步（④）。之所以还要写这一节：§十一 的数处引用在后续提交里已经指偏，如果评审按 §十一 去点行号，会点到无关的行——这比结论对错更容易被当成不严谨。
 
 本节改动后的 run `48044150299` 已验证：`aiocoap==0.4.17` 正常安装并打印版本，五个互通步骤与其余步骤全部 success，native 173/173。
+
+## 二十、第四次逐项核对：初审通过后的复验（2026-12-12，HEAD `6835411`）
+
+报名初审已通过（组委会 2026-12-11 通知），通知要求「以申报书为验收基准逐项核对，并验证能否在其他环境完整运行」。§十九 的核对停在 `4e96324`，此后仓库又推进两个纯文档提交，`main` 现为 `6835411`。这一节在**当前 HEAD** 上把同一套核对重跑一遍，并补上 §十九 未写的「环境、启动方式、验证方式」三要素。
+
+**基准说明：** 申报书以仓库内 `docs/proposal.md` 为准。桌面上那份同名副本（`CoAP-曹显灏-项目申报书.md`）目前已不在桌面，无法再做逐字节比对；上次比对（§十九 提交前）两者一致，此后申报书只在仓库内被 §19.3 改过一次。若评审手里是桌面旧版，以 `docs/proposal.md` 为最新。
+
+### 20.1 结论
+
+**62 项逐条判断与 §19.2 完全一致：59 项符合、3 项属文档表述问题（§19.3 已改）、功能缺口 0 项。** 本轮不是复述旧结论：36 处正文行号引用全部重新打开核对，35 处仍指向所述代码，1 处（`options.mbt:59-78`）属对照实现 mooncoap，不在本仓库；三后端、demo、行数、测试计数在本机与 CI 上各测一次，数字未漂移。
+
+### 20.2 所需环境与启动方式
+
+| 项 | 环境 A（本机） | 环境 B（CI） |
+|---|---|---|
+| 系统 | Windows 11 | `ubuntu-latest` |
+| MoonBit | `0.1.20261126 (ccd306a)` | 由 `Install MoonBit` 步骤安装 |
+| Node | `v22.23.4`（js 后端） | runner 自带 |
+| C 编译器 | **无**（`cc`/`gcc`/`clang` 均不在 PATH） | 有（native 与真实 socket 测试可跑） |
+| 启动 | `git clone --depth 1 https://github.com/cxh520-1/CoAP.git` | push 触发 `.github/workflows/ci.yml` |
+| 验证 | `moon check --deny-warn`、`moon fmt --check`、`moon test --target {wasm-gc,wasm,js}`、`moon run cmd/demo`、`python count_lines.py` | 同一组命令 + native + 两个 demo + 四组互通 |
+
+本机没有 C 编译器是**环境限制而非项目缺陷**：`.mooncakes/moonbitlang/async/*/thread_pool.c:23` 写着 `#error "Currently only MSVC is supported on Windows"`，因此 native 以 CI 为准（§19.2 #55）。
+
+### 20.3 环境 A 实测（干净检出 `%TEMP%/coap-audit`，无 `_build`、无 `.mooncakes`）
+
+| 步骤 | 实际输出 |
+|---|---|
+| `git clone --depth 1` | HEAD `6835411`，111 个文件，`ls _build .mooncakes` 均不存在 |
+| `moon check --deny-warn` | `ran 46 tasks, now up to date`，0 警告，退出码 0 |
+| `moon fmt --check` | `ran 79 tasks, now up to date`，退出码 0 |
+| `moon test --target wasm-gc` | `Total tests: 161, passed: 161, failed: 0` |
+| `moon test --target wasm` | 同上，161 / 161 |
+| `moon test --target js` | 同上，161 / 161 |
+| `moon run --target wasm-gc cmd/demo` | 85 行，与 `docs/demo.txt` `diff` 为空 |
+| `moon run --target wasm cmd/demo` | 85 行，同上 |
+| `moon run --target js cmd/demo` | 85 行，同上 |
+| `git status --short` | 仅本轮生成的 `demo-*.txt`（未跟踪）；仓库文件无改动，`pkg.generated.mbti` 无漂移 |
+| `moon test --target native` | 失败并如实报错：`Failed to set C compiler when compiling runtime` → `no system C compiler found; tried cc, gcc, clang` |
+| `count_lines.py`（本地参数化副本） | library 37 文件 10786 行（有效 7447）、tests 18 文件 3978（有效 3215）、demos 5 文件 1178（有效 962）；合计 **60 文件 15942 行（有效 11624）**；`packages` 12 个、`cmd` 5 个 |
+| 测试块计数 | `test "` 160 + `async test "` 12 = 172（`packages/**`），加根包 README 用例 1 项 = **173**，与 native 计数吻合 |
+| 行号引用复核 | 正文 36 处 `文件:行号`：35 处有效，1 处属对照实现；失效 0 处 |
+
+### 20.4 环境 B 实测（GitHub Actions）
+
+run `48045060151`（`head_sha` = `6835411`，`completed / success`）。`ci.yml` 定义的 27 个命名步骤全部 `success`；连同平台自动插入的 `Set up job`、`Post Run actions/checkout`、`Complete job`，该 job 共 31 步，无一步失败。与本申报书相关的：
+
+| 步骤 | 结果 |
+|---|---|
+| `README.md must mirror README.mbt.md` | success（两份 README 仍逐字节一致） |
+| `License notices are present` | success（1 条 `test -f` + 23 条 `grep`） |
+| `Format check` / `Type check` / `Interface files are up to date` | success |
+| `Test (wasm)` / `Test (wasm-gc)` / `Test (js)` | success，日志三行 `Total tests: 161, passed: 161, failed: 0` |
+| `Type check (native)` / `Test (native, including the real socket tests)` | success，日志 `Total tests: 173, passed: 173, failed: 0` |
+| `Run the demo` / `Run the socket demo` | success（后者比对 `docs/demo-udp.txt`） |
+| `Interop, direction A` / `direction B` | success（aiocoap，日志确认 `pip install 'aiocoap==0.4.17'`） |
+| `Interop with OpenSSL over TLS` / `over DTLS` | success |
+| `Interop with libcoap over UDP and DTLS` | success |
+
+native 的 173 与三后端的 161 之差正好是 12 个只在 native 下编译的用例（`tcp` 5 + `tls_endpoint` 2、`udp` 3 + `dtls` 2），与 §19.2 #46 的分解一致。
+
+### 20.5 六十二项逐条判断（本轮复核，证据见 §19.2 同号项）
+
+判断未变。下面按节列出，方括号内是该项证据在 §19.2 的位置；`▲` 表示 §19.3 已改过的文档问题。
+
+**A. 生态定位与差异表（1–19）**
+
+1 符合[#1] · 2 符合[#2] · 3 ▲已修正（对方选项表实为 15 项，漏 20）[#3] · 4 符合 · 5 符合 · 6 符合 · 7 符合 · 8 符合 · 9 符合 · 10 符合 · 11 符合 · 12 符合 · 13 符合 · 14 符合 · 15 符合 · 16 符合 · 17 符合 · 18 符合 · 19 符合
+
+**B. 交付范围与边界（20–31）**
+
+20 符合 · 21 符合 · 22 符合 · 23 符合 · 24 符合 · 25 符合 · 26 符合 · 27 符合（推断：BERT→4.02 仅代码路径） · 28 符合 · 29 符合（后半推断：1.3 不降级无用例） · 30 符合 · 31 符合
+
+**C. 实现路径、不变量与 sans-IO（32–45）**
+
+32 符合 · 33 符合 · 34 符合 · 35 符合（历史提交 `269b5d5`） · 36 符合 · 37 符合 · 38 符合 · 39 符合 · 40 符合 · 41 符合 · 42 符合 · 43 符合 · 44 符合 · 45 符合
+
+**D. 数字、记录与维护（46–56）**
+
+46 符合（172+1=173、三后端 161、native 12 项分解） · 47 符合（今日重算 15942 / 10786 / 1178 / 3978） · 48 符合（11624 / 7447） · 49 符合（27 个命名步骤；run 共 31 步全绿） · 50 符合（四份记录均在库） · 51 符合 · 52 符合 · 53 符合 · 54 符合 · 55 符合（本机 native 如实失败） · 56 符合（原创属推断）
+
+**E. 运行验证（57–62）**
+
+57 符合（本节 20.3 全表） · 58 符合（本机 161×3，CI 同数） · 59 符合 · 60 符合（三后端 `diff` 为空） · 61 符合（run `48045060151` 的 native 与 socket 步骤） · 62 符合（措辞已收紧：脚本断言状态码与载荷，握手计数是打印值）
+
+### 20.6 仍属推断的三项（不变）
+
+BERT 的 `4.02` 响应、TLS 1.3 不降级、原创性——理由同 §19.4，本轮没有新增用例，故仍是推断，申报书也未把它们写成已验证。
+
+### 20.7 与 §十九 的差别
+
+只有基准与 HEAD 不同：代码未改一行（`6835411` 相对 `4e96324` 只有两处文档提交），所以 62 项判断、行号、计数全部保持。本轮新增的是**可复现的执行记录**：环境、启动命令、验证命令、实际输出四栏齐备，评审可按 20.2 的命令在自己机器上重跑，预期得到 20.3 的同一组数字。
