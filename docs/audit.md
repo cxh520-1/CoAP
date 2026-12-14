@@ -1264,3 +1264,5 @@ BERT 的 `4.02` 响应、TLS 1.3 不降级、原创性——理由同 §19.4，�
 
 申报书没有说 0.1.0 是唯一版本，也没有说它是最新版本。若把模块页的最新版号与申报书对照，口径就是本节这一句：**0.1.1 是纯文档版本，`git diff 67d2588 63a39e6 -- '*.mbt'` 为空。**
 
+本节提交 `eea8e54` 自身的 run `48964105670` 为 `completed / success`（`check-build-test` 一步 2m33s，31 步全绿）：`Test (wasm)`、`Test (wasm-gc)`、`Test (js)`、`Test (native, including the real socket tests)` 均通过，两个 demo 与四组互通步骤无一失败。也就是说，本节「代码零改动、判断不变」的结论，与它引用的那份 diff 在同一次推送里被 CI 复核过。
+
