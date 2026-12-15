@@ -1429,3 +1429,29 @@ BERT 的 `4.02` 响应、TLS 1.3 不降级、原创性——理由同 §19.4，�
 
 判断结论与全部计数不变：**62 项全部符合，其中 59 项有直接证据、3 项含推断（#27、#29 后半、#56），无不符合项**。
 
+## 二十三、例行维护检查：2026-12-15，无改动（HEAD `7706f7d`）
+
+### 23.1 结论
+
+例行维护检查，未发现与申报书不符之处，**没有修改任何文件、没有新的修复**。本轮只重跑校验并记录当时的状态；仓库在检查前后均为 `7706f7d`，与 `origin/main` 一致，工作区干净，`moon.mod` 为 `0.1.1`。
+
+### 23.2 实测记录
+
+| 项 | 命令 / 依据 | 2026-12-15 实测 |
+|---|---|---|
+| 仓库状态 | `git status --short`、`git ls-remote origin main` | 工作区空；远端 `main` = `7706f7d` |
+| CI | `gh run list --limit 4` | 最近 4 次全部 `completed / success`（`49318360973` 2m20s、`49316279154` 2m10s、`48964105670` 2m36s、`48963819109` 2m36s） |
+| 类型检查 | `moon check --deny-warn` | 34 tasks，0 警告（已有 `_build` 的增量环境；干净检出为 46 tasks） |
+| 格式检查 | `moon fmt --check` | 通过，1 task |
+| 三后端测试 | `moon test --target wasm / wasm-gc / js` | 各 `161 passed, 0 failed` |
+| demo | `moon run cmd/demo` 与 `docs/demo.txt` 比对 | 85 行，`diff` 为空（逐字节一致） |
+| 行数 | `count_lines.py` | 60 文件 15942 行 / 有效 11624：库 37 文件 10786/7447、测试 18 文件 3978/3215、demo 5 文件 1178/962 |
+| 结构 | `count_lines.py` | 12 包（blockwise、cache、client、crypto、observe、oscore、server、stream、tcp、tls、udp、wire）+ 5 cmd（demo、secure-interop、tcp-interop、udp-demo、udp-interop） |
+| 测试数 | 逐包 `grep` + 根 README doctest | 173 = packages 172 + `README.mbt.md` 1 |
+| 代码冻结 | `git log --oneline 67d2588..HEAD -- '*.mbt'` | 0 行（自 0.1.0 打包起无代码改动） |
+| README 一致 | `md5sum README.md README.mbt.md` | 同为 `b2a14c4053f4cef586e4bee1e1e9ab98` |
+| mooncakes | `moon view cxh520-1/coap` | Latest `0.1.1`，2 个版本（0.1.0、0.1.1），下载 19 次 |
+
+### 23.3 与 §二十二 的关系
+
+§二十二（2026-12-14，基准 `934b673`）的六十二项判断完全适用：本轮在同一代码基线上复核，最近一次 CI（run `49318360973`，2m20s）即 `7706f7d` 这次审计提交的推送；代码、测试数、行数与三个后端的输出都与 §二十二 相同，未出现新的不符合项，也没有新增或消失的推断项。本轮检查过程中产生的临时比对文件（`%TEMP%/demo-maint.txt`）跑完即删。
