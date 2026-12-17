@@ -1505,6 +1505,8 @@ BERT 的 `4.02` 响应、TLS 1.3 不降级、原创性——理由同 §19.4，�
 
 `README.md must mirror README.mbt.md` · `License notices are present` · `Security policy points somewhere` · `Format check` · `Type check` · `Interface files are up to date` · `Test (wasm)` · `Test (wasm-gc)` · `Test (js)` · `Type check (native)` · `Test (native, including the real socket tests)` · `Build the demo` · `Run the demo` · `Build the socket demo` · `Run the socket demo` · `Install the reference implementation` · `Build the interop program` · `Interop, direction A` · `Interop, direction B` · `Build the secure interop programs` · `Interop with OpenSSL over TLS` · `Interop with OpenSSL over DTLS` · `Build libcoap with OpenSSL and DTLS support` · `Interop with libcoap over UDP and DTLS`
 
+本节提交 `137fdd8` 自身的 run `49530567586` 亦为 `completed / success`（2m23s，31/31 步 success），同样覆盖四个测试后端、两个 demo 与四组互通。
+
 ### 24.5 六十二项逐条判断（编号与 §11.2 / §19.2 / §22.5 相同）
 
 判断列中「符合（推断）」表示无直接运行记录、依据是代码路径。
