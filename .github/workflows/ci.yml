@@ -13,7 +13,11 @@ jobs:
 
       - name: Install MoonBit
         run: |
-          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          # Pin the toolchain so the CI verdict stays stable: the project is
+          # developed, tested and released against 0.1.20261126, and a moving
+          # `latest` drifts the compiler's warnings/fmt/.mbti format out from
+          # under a code-frozen repository. Bump the version here deliberately.
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s 0.1.20261126
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
       - name: Refresh the registry index
