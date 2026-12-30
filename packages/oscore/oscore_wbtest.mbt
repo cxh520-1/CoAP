@@ -285,8 +285,8 @@ test "c.7 and c.8 responses open on the client" {
     }
     assert_eq(opened.message().code().bits(), 0x45)
     assert_eq(
-      opened.message().payload().to_string(),
-      b"Hello World!".to_string(),
+      @utf8.decode_lossy(opened.message().payload()[:]),
+      "Hello World!",
     )
   }
 }

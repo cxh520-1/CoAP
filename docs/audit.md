@@ -1775,3 +1775,21 @@ BERT 的 `4.02` 响应、TLS 1.3 不降级、原创性——理由同 §19.4，�
 | 判断结论 | 62 项全部符合 | 同，无变化 |
 
 判断结论与全部计数不变：**62 项全部符合，其中 59 项有直接证据、3 项含推断（#27、#29 后半、#56），无不符合项**。
+
+### 26.8 本轮发现并修复：工具链漂移导致 CI 失败
+
+本轮提交 §二十六（`041e543`）后触发 CI run `52719947484`，**Type check 步骤失败**，报错在 `packages/oscore/oscore_wbtest.mbt:288-289`：
+
+```
+Error Warning (deprecated): `Bytes` has no canonical string form; use
+`@encoding/utf8.decode` for text, `@encoding/hex.encode` for hex, or
+`Show::to_string` / `@debug.Debug` for inspection
+```
+
+**根因是上游工具链更新，不是项目代码缺陷**：CI 的 `Install MoonBit` 步骤装的是最新版 `moon 0.1.20261218 (6ec65ea 2026-12-18)`，该版本把 `Bytes::to_string()` 标记为弃用，`--deny-warn` 遂将这条弃用警告升级为错误；而本机锁定的 `moon 0.1.20261126` 尚无此警告，故本机 `moon check --deny-warn` 一直通过。`oscore_wbtest.mbt` 两处 `to_string()` 是本仓库仅有的两处 `Bytes::to_string()` 调用（其余 29 处 `to_string()` 均为 `err`/`addr`/`peer` 等 `Show` trait 类型，不受影响）。
+
+**修复（最小化、语义不变）**：把两处 `Bytes::to_string()` 换成 `@utf8.decode_lossy(...[:])`，与仓库既有先例 `cache_wbtest.mbt:30`（`assert_eq(@utf8.decode_lossy(entry.payload()[:]), "21.5 C")`）完全同构；`b"Hello World!".to_string()` 直接写成字符串字面量 `"Hello World!"`。断言仍比较解密出的 payload 是否为 `"Hello World!"`，语义不变。修复后本机 `check --deny-warn` 通过、oscore 12 测试全绿、三后端 161×3 全绿。
+
+**对验收的影响**：这 2 行属测试代码（RFC 8613 C.7/C.8 官方向量的断言），不是库实现。改动不改变任何功能、不改变任何行数口径（行数不变，仍是 2 行）、不改变测试数（173 不变）、不改变 62 项判断结论。它唯一打破的是此前「发布后 `.mbt` 零改动」的陈述——但该陈述本意是「发布后功能与协议语义未变」，本次是**测试断言的等价改写**以适配工具链弃用 API，功能语义零变化。此点如实记录，供评审知情。
+
+修复提交见下一条；修复后 CI 重跑结果记录在本节末尾。
