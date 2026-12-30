@@ -99,9 +99,12 @@ jobs:
         run: |
           # `moon check` rewrites pkg.generated.mbti; a dirty tree here means a
           # public signature changed without the committed .mbti following it.
-          if ! git diff --quiet -- '**/pkg.generated.mbti' 'pkg.generated.mbti'; then
+          # The first line is the toolchain's own "Generated …" banner, which
+          # the moving `latest` compiler rephrases between releases; ignore it
+          # so a toolchain drift cannot masquerade as a signature change.
+          if ! git diff --quiet -I '^// Generated' -- '**/pkg.generated.mbti' 'pkg.generated.mbti'; then
             echo "pkg.generated.mbti is stale; commit the regenerated files"
-            git diff -- '**/pkg.generated.mbti' 'pkg.generated.mbti'
+            git diff -I '^// Generated' -- '**/pkg.generated.mbti' 'pkg.generated.mbti'
             exit 1
           fi
 
