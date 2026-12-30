@@ -284,10 +284,7 @@ test "c.7 and c.8 responses open on the client" {
       Err(_) => abort("the response must authenticate")
     }
     assert_eq(opened.message().code().bits(), 0x45)
-    assert_eq(
-      @utf8.decode_lossy(opened.message().payload()[:]),
-      "Hello World!",
-    )
+    assert_eq(@utf8.decode_lossy(opened.message().payload()[:]), "Hello World!")
   }
 }
 
