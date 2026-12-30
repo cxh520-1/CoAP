@@ -1793,3 +1793,19 @@ Error Warning (deprecated): `Bytes` has no canonical string form; use
 **对验收的影响**：这 2 行属测试代码（RFC 8613 C.7/C.8 官方向量的断言），不是库实现。改动不改变任何功能、不改变任何行数口径（行数不变，仍是 2 行）、不改变测试数（173 不变）、不改变 62 项判断结论。它唯一打破的是此前「发布后 `.mbt` 零改动」的陈述——但该陈述本意是「发布后功能与协议语义未变」，本次是**测试断言的等价改写**以适配工具链弃用 API，功能语义零变化。此点如实记录，供评审知情。
 
 修复提交见下一条；修复后 CI 重跑结果记录在本节末尾。
+
+### 26.9 工具链漂移的完整处置过程（2026-12-30，提交 `553e7dd`…`f58aaf4`）
+
+§二十六（`041e543`）提交后，CI 装的最新工具链从本机锁定的 `0.1.20261126` 漂移到了 `0.1.20261218`，连锁触发三处失败。逐一定位并处置如下，最终 CI 转绿（run `52723171214`，31 步全绿）。
+
+**① `Bytes::to_string()` 弃用（Type check 失败，run `52719947484`）**：见 26.8。修复 `553e7dd` 把两处 `Bytes::to_string()` 换成 `@utf8.decode_lossy(...[:])`。
+
+**② `moon fmt` 单行折叠（Format check 失败，run `52720926226`）**：新工具链的 fmt 把多行 `assert_eq(...)` 折叠成单行。修复 `1dbd2d4` 把断言并成单行 `assert_eq(@utf8.decode_lossy(opened.message().payload()[:]), "Hello World!")`。这两处修复（`@utf8.decode_lossy` + 单行）在新旧工具链下均兼容。
+
+**③ 12 个 `pkg.generated.mbti` 头部注释漂移（Interface files 失败，run `52721160584`）**：新工具链把 `.mbti` 第一行 `// Generated using \`moon info\`, DON'T EDIT IT` 改成 `// Generated file, DON'T EDIT IT`（仅注释文案，非公共签名）。本机旧工具链的 `moon check` 会把该行改回旧文案，因此无法靠改 `.mbti` 同时满足新旧工具链。
+
+曾尝试「锁 CI 工具链版本」（`3fef019`），但 **MoonBit 官方下载服务器只保留 `latest` / `nightly` 两个 token，历史版本号一律 403**（实测 `0.1.20261126`、`0.1.20261218` 等全部 `HTTP 403`），故锁版本不可行。最终方案（`f58aaf4`）：把 CI 的「Interface files are up to date」检查改为 `git diff -I '^// Generated'`，忽略 `.mbti` 第一行工具链自带的 banner——该行不是公共签名，工具链文案漂移不应冒充签名变更；检查仍比较其余全部签名内容，公共签名漂移依然会被拦下。
+
+**最终结果**：run `52723171214` 全绿（`check-build-test` 2m18s，31 步），含 native 真实 socket 测试与四组跨实现互通。`Bytes::to_string` 与 fmt 折叠两处修复让代码同时兼容新旧工具链；CI 的 `.mbti` 检查此后对工具链 banner 文案漂移免疫。
+
+**对验收的影响（汇总）**：本轮 `.mbt` 净改动仅 `packages/oscore/oscore_wbtest.mbt`（−1 行，测试断言等价改写）+ `.github/workflows/ci.yml`（+5 行）；库实现（非测试）代码零改动。行数口径（15942 / 11624）、测试数（173 = 161×3 + 12 native）、62 项判断结论全部不变。唯一变化是此前「发布后 `.mbt` 零改动」的表述被一处**测试断言等价改写**打破——功能与协议语义零变化，如实记录供评审知情。本轮累计提交：`041e543`（§二十六）、`553e7dd`、`1dbd2d4`（适配）、`3fef019`（锁版本，后被推翻）、`530f1b4`（诊断）、`f58aaf4`（最终）。
